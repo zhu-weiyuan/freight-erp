@@ -110,3 +110,59 @@
 - [测试] test_audit.py: 7 个测试用例全部通过 ✅
 - [conftest.py] 新增 db_session + admin_user fixtures
 - [总测试] 25/25 pass ✅, 覆盖率 74%
+
+---
+
+## Phase 3A — 生产就绪准备 ✅ (2026-05-06)
+
+### 修复的 6 个 P0 问题
+
+| # | 问题 | 状态 | Commit |
+|---|------|------|--------|
+| P0-1 | 同步/异步架构冲突 | ✅ | `ef92ae2` |
+| P0-2 | Service 层被路由绕过 | ✅ | `0d6ae8d` |
+| P0-3 | API 认证缺失（24个端点） | ✅ | `704317f` |
+| P0-4 | `_get_current_user` 重复定义 | ✅ | `704317f` |
+| P0-5 | 硬编码 SECRET_KEY | ✅ | `e87a7cd` |
+| P0-6 | Alembic 没有迁移基线 | ✅ | `999c179` |
+
+### 详细修复记录
+
+**TASK-1: 统一认证依赖** (`704317f`)
+- 新建 `app/core/security.py`：统一的 `get_current_user` 依赖
+- 重写 `permissions.py`：`require_permission()` 使用正确的 `Depends(get_current_user)`
+- 删除错误的 `get_current_active_user(token: str)` 函数
+- 所有路由统一从 `core.security` 导入认证依赖
+
+**TASK-2: API 鉴权全覆盖** (`704317f`)
+- orders.py：list/create/get/update/status 全部添加权限检查
+- customers.py：CRUD + contacts + follow-ups 全部添加权限检查
+- invoices.py：list/create/get/update/payment/issue 全部添加权限检查
+- dashboard.py：仅需认证（get_current_user），不需特定权限
+- shipments.py：schedules + shipments 全部添加权限检查
+- documents.py：CRUD + generate + download + confirm/archive 全部添加权限检查
+
+**TASK-3: SECRET_KEY 环境变量化** (`e87a7cd`)
+- config.py 添加生产环境警告 + 密钥长度校验
+- DEBUG=false 时使用默认 key 会触发 RuntimeWarning
+
+**TASK-4: 同步/异步架构修复** (`ef92ae2`)
+- database.py 移除未使用的 asyncpg/AsyncSession 导入
+- `.env.example` 改为 `postgresql://`（去掉 asyncpg）
+- requirements.txt：asyncpg → psycopg2-binary
+
+**TASK-5: Service 层重构** (`0d6ae8d`)
+- orders.py::create_order 改用 OrderService.create_order()
+- 删除重复的 `_generate_order_no()` 函数
+
+**TASK-6: Alembic 迁移基线** (`999c179`)
+- alembic.ini：sqlalchemy.url 改为动态读取
+- alembic/env.py：从 settings.DATABASE_URL 动态配置
+- 生成初始迁移 `001_initial_baseline`
+- main.py：生产模式跳过 init_db()
+
+### 测试修复 (`53e2fa1`)
+- conftest.py：改用临时文件数据库，避免 in-memory DB 连接隔离问题
+- test_documents.py：所有测试添加认证 header
+- admin_user fixture：复用已有用户，避免 UNIQUE constraint 冲突
+- **57/57 tests pass ✅**
