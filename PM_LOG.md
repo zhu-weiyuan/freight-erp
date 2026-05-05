@@ -60,8 +60,8 @@
 | D: 发票管理前端补齐 | P0 | ✅ InvoiceList.vue + 路由 |
 | B: 单证模板 & PDF 增强 | P1 | ✅ 中英文PDF/4模板/CRUD API/7测试 |
 | C: WebSocket 实时通知 | P1 | ✅ 前端铃铛+后端广播+自动重连 |
-| E: 审计日志前端 | P2 | ⬜ |
-| F: 测试补全 (≥60% coverage) | 贯穿 | 🔄 73%, pdf_generator 93% |
+| E: 审计日志前端 | P2 | ✅ 审计模型/API/前端页面/权限控制 |
+| F: 测试补全 (≥60% coverage) | 贯穿 | ✅ 74% (+1pts), audit 92%, models 100% |
 
 ## 变更记录
 
@@ -97,4 +97,16 @@
   - `components/NotificationBell.vue`: 铃铛图标 + 未读徽章 + 下拉面板 + 全部已读
   - `MainLayout.vue`: 集成 NotificationBell + 新增菜单项（船期/发票/单证）
 - [测试] 18/18 pass ✅
-- [待做] Phase 2E (审计日志前端)、覆盖率 ≥80%、Git 初始化
+- [待做] 覆盖率 ≥80%、Git 初始化
+
+### 2026-05-05 (心跳自主推进 #3)
+- [Phase 2E] 审计日志系统 ✅
+  - `models/audit.py`: AuditLog 模型 + AuditAction 枚举
+  - `schemas/audit.py`: AuditLogResponse / AuditLogListResponse / AuditFilter
+  - `api/v1/audit.py`: 查询 API（分页 + 按用户/操作/资源类型/时间范围筛选）
+  - `core/permissions.py`: 新增 audit:* (super_admin) 和 audit:view (admin) 权限
+  - `views/audit/AuditLog.vue`: 前端审计日志页面，支持过滤 + 分页 + 操作标签
+  - 路由注册 + MainLayout 菜单项（DocumentCopy 图标）
+- [测试] test_audit.py: 7 个测试用例全部通过 ✅
+- [conftest.py] 新增 db_session + admin_user fixtures
+- [总测试] 25/25 pass ✅, 覆盖率 74%
