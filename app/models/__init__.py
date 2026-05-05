@@ -1,13 +1,14 @@
-from .customer import Customer, CustomerContact, FollowUpRecord
-from .order import Order, OrderStatus, OrderItem
-from .shipment import Shipment, ShipmentStatus, VesselSchedule
-from .invoice import Invoice, InvoiceLine, InvoiceType
+"""数据模型导出。"""
 from .user import User, UserRole
+from .customer import Customer, CustomerContact, FollowUpRecord, CustomerType, FollowUpType
+from .order import Order, OrderItem, OrderStatus, TransportMode, TradeTerm
+from .shipment import Shipment, VesselSchedule, ShipmentStatus
+from .invoice import Invoice, InvoiceLine, InvoiceType, InvoiceStatus
 
 __all__ = [
-    "Customer", "CustomerContact", "FollowUpRecord",
-    "Order", "OrderStatus", "OrderItem",
-    "Shipment", "ShipmentStatus", "VesselSchedule",
-    "Invoice", "InvoiceLine", "InvoiceType",
     "User", "UserRole",
+    "Customer", "CustomerContact", "FollowUpRecord", "CustomerType", "FollowUpType",
+    "Order", "OrderItem", "OrderStatus", "TransportMode", "TradeTerm",
+    "Shipment", "VesselSchedule", "ShipmentStatus",
+    "Invoice", "InvoiceLine", "InvoiceType", "InvoiceStatus",
 ]

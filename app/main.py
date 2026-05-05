@@ -1,9 +1,19 @@
 """FreightFlow ERP — FastAPI 主应用。"""
-from fastapi import FastAPI
+import logging
+from fastapi import FastAPI, WebSocket
 from fastapi.middleware.cors import CORSMiddleware
 
+from .config import settings
 from .database import init_db
-from .routes import customers, orders, shipments, invoices, auth
+from .api.v1 import auth, customers, orders, shipments, invoices, dashboard
+from .core.middleware import AuditMiddleware
+from .core.websocket import websocket_endpoint
+
+# Configure logging
+logging.basicConfig(
+    level=logging.INFO,
+    format="%(asctime)s [%(name)s] %(levelname)s: %(message)s",
+)
 
 app = FastAPI(
     title="FreightFlow ERP",
@@ -14,11 +24,14 @@ app = FastAPI(
 # CORS
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],
+    allow_origins=settings.ALLOWED_ORIGINS.split(",") if settings.ALLOWED_ORIGINS else ["*"],
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+# Audit middleware
+app.add_middleware(AuditMiddleware)
 
 
 @app.on_event("startup")
@@ -28,12 +41,23 @@ def on_startup():
     print("[FreightFlow] Database initialized")
 
 
-# Register routers
-app.include_router(auth.router, prefix="/api/auth", tags=["认证"])
-app.include_router(customers.router, prefix="/api/customers", tags=["客户管理"])
-app.include_router(orders.router, prefix="/api/orders", tags=["订单管理"])
-app.include_router(shipments.router, prefix="/api/shipments", tags=["货运跟踪"])
-app.include_router(invoices.router, prefix="/api/invoices", tags=["费用结算"])
+# Register routers (v1 API)
+app.include_router(auth.router, prefix="/api/v1/auth", tags=["认证"])
+app.include_router(customers.router, prefix="/api/v1/customers", tags=["客户管理"])
+app.include_router(orders.router, prefix="/api/v1/orders", tags=["订单管理"])
+app.include_router(shipments.router, prefix="/api/v1/shipments", tags=["货运跟踪"])
+app.include_router(invoices.router, prefix="/api/v1/invoices", tags=["费用结算"])
+app.include_router(dashboard.router, prefix="/api/v1/dashboard", tags=["仪表盘"])
+
+
+# WebSocket endpoint for real-time notifications
+@app.websocket("/ws")
+async def ws_endpoint(websocket: WebSocket):
+    token = websocket.query_params.get("token")
+    if not token:
+        await websocket.close(code=4001, reason="Missing token")
+        return
+    await websocket_endpoint(websocket, token)
 
 
 @app.get("/api/health")
@@ -47,10 +71,13 @@ def root():
         "name": "FreightFlow ERP",
         "version": "1.0.0",
         "docs": "/docs",
+        "api_base": "/api/v1",
         "modules": [
-            {"name": "客户管理", "path": "/api/customers"},
-            {"name": "订单管理", "path": "/api/orders"},
-            {"name": "货运跟踪", "path": "/api/shipments"},
-            {"name": "费用结算", "path": "/api/invoices"},
+            {"name": "认证", "path": "/api/v1/auth"},
+            {"name": "客户管理", "path": "/api/v1/customers"},
+            {"name": "订单管理", "path": "/api/v1/orders"},
+            {"name": "货运跟踪", "path": "/api/v1/shipments"},
+            {"name": "费用结算", "path": "/api/v1/invoices"},
+            {"name": "仪表盘", "path": "/api/v1/dashboard"},
         ],
     }

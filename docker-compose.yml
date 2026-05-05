@@ -1,0 +1,79 @@
+version: "3.9"
+
+services:
+  # PostgreSQL 主数据库
+  postgres:
+    image: postgres:15-alpine
+    environment:
+      POSTGRES_DB: freightflow
+      POSTGRES_USER: freightflow
+      POSTGRES_PASSWORD: freightflow_dev
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U freightflow"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # Redis 缓存 + 消息队列
+  redis:
+    image: redis:7-alpine
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis_data:/data
+    command: redis-server --appendonly yes
+
+  # MinIO 文件存储（提单/报关单等）
+  minio:
+    image: minio/minio:latest
+    environment:
+      MINIO_ROOT_USER: freightflow
+      MINIO_ROOT_PASSWORD: freightflow_dev
+    ports:
+      - "9000:9000"
+      - "9001:9001"
+    volumes:
+      - minio_data:/data
+    command: minio server /data --console-address ":9001"
+
+  # Backend FastAPI
+  backend:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    ports:
+      - "8000:8000"
+    environment:
+      DATABASE_URL: postgresql+asyncpg://freightflow:freightflow_dev@postgres:5432/freightflow
+      REDIS_URL: redis://redis:6379/0
+      MINIO_ENDPOINT: minio:9000
+      MINIO_ACCESS_KEY: freightflow
+      MINIO_SECRET_KEY: freightflow_dev
+      SECRET_KEY: ${SECRET_KEY:-change-me-in-production}
+      ALLOWED_ORIGINS: "${ALLOWED_ORIGINS:-*}"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_started
+    volumes:
+      - ./app:/app/app
+
+  # Frontend Vue 3
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    ports:
+      - "3000:80"
+    depends_on:
+      - backend
+
+volumes:
+  pgdata:
+  redis_data:
+  minio_data:

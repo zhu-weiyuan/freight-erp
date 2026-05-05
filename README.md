@@ -1,31 +1,57 @@
-# 货代 ERP 系统 — FreightFlow
-
-国际物流与货运代理行业的综合 ERP 管理系统。
+# FreightFlow ERP - 国际物流货代管理系统
 
 ## 功能模块
 
 | 模块 | 功能 |
 |------|------|
-| **客户管理 (CRM)** | 客户资料、跟进记录、报价与合同管理 |
-| **订单管理** | 全程跟踪订单状态，多环节流转（接单→订舱→拖车→报关→装船→到港→派送） |
-| **费用结算** | 自动生成账单，支持多币种、多税率、应收应付 |
-| **船期/航班管理** | 船期维护、舱位分配、装卸时间提醒 |
-| **单证管理** | 提单、报关单自动生成与归档 |
-| **数据分析** | 实时运营统计、多维度报表（客户/航线/利润） |
-| **多角色协作** | 销售/操作/财务权限分级 |
+| **客户管理 (CRM)** | 客户资料、联系人、跟进记录、报价管理 |
+| **订单管理** | 全程跟踪订单状态，多环节流转（待处理→订舱→拖车→报关→装船→到港→派送） |
+| **费用结算** | 自动生成账单，支持多币种、多税率、应收应付、发票开具 |
+| **货运跟踪** | 船期管理、舱位分配、装卸时间提醒 |
+| **仪表盘** | 实时运营统计、财务概览、逾期提醒 |
 
 ## 技术栈
 
-- **后端**: Python FastAPI + SQLAlchemy + SQLite/PostgreSQL
-- **前端**: Vue 3 + Element Plus + Vite
-- **部署**: Docker + Nginx
+### 后端
+- **FastAPI** + Pydantic V2 - 高性能异步 API 框架
+- **SQLAlchemy 2.0** - ORM + Alembic 迁移
+- **PostgreSQL 15+** - 主数据库（开发可用 SQLite）
+- **Redis** - 缓存 + 消息队列
+- **python-jose** + **passlib** - JWT 认证 + RBAC 权限
+
+### 前端
+- **Vue 3** + TypeScript + Vite
+- **Element Plus** - UI 组件库
+- **Pinia** - 状态管理
+- **Axios** - HTTP 客户端
+- **ECharts** - 数据可视化
 
 ## 快速启动
 
+### 方式一：Docker Compose（推荐）
+
+```bash
+docker-compose up -d
+# 后端: http://localhost:8000
+# 前端: http://localhost:3000
+# MinIO控制台: http://localhost:9001
+```
+
+### 方式二：本地开发
+
+#### 后端
 ```bash
 pip install -r requirements.txt
-python app/main.py
-# 访问 http://localhost:8000
+python -m app.main
+# 访问 http://localhost:8000/docs 查看 API 文档
+```
+
+#### 前端
+```bash
+cd frontend
+npm install
+npm run dev
+# 访问 http://localhost:3000
 ```
 
 ## 项目结构
@@ -36,17 +62,59 @@ freight-erp/
 │   ├── main.py              # FastAPI 入口
 │   ├── config.py            # 配置管理
 │   ├── database.py          # 数据库连接
+│   ├── core/                # 核心模块
+│   │   ├── security.py      # JWT + 密码哈希
+│   │   └── permissions.py   # RBAC 权限控制
 │   ├── models/              # SQLAlchemy 数据模型
-│   │   ├── customer.py      # 客户
-│   │   ├── order.py         # 订单
-│   │   ├── shipment.py      # 货运
-│   │   ├── invoice.py       # 发票/账单
-│   │   └── user.py          # 用户/角色
-│   ├── routes/              # API 路由
-│   ├── services/            # 业务逻辑
-│   ├── static/              # 静态资源
-│   └── templates/           # HTML 模板
-├── tests/                   # 测试
+│   ├── schemas/             # Pydantic 请求/响应模型
+│   ├── api/v1/              # API 路由
+│   │   ├── auth.py          # 认证
+│   │   ├── customers.py     # 客户管理
+│   │   ├── orders.py        # 订单管理
+│   │   ├── shipments.py     # 货运跟踪
+│   │   ├── invoices.py      # 费用结算
+│   │   └── dashboard.py     # 仪表盘
+│   └── services/            # 业务逻辑层
+├── frontend/                # Vue 3 前端
+│   ├── src/api/             # API 调用封装
+│   ├── src/views/           # 页面组件
+│   ├── src/stores/          # Pinia 状态管理
+│   └── src/layouts/         # 布局组件
+├── alembic/                 # 数据库迁移
+├── docker-compose.yml
+├── Dockerfile
 ├── requirements.txt
 └── README.md
 ```
+
+## API 文档
+
+启动后端后访问 `http://localhost:8000/docs` 查看交互式 OpenAPI 文档。
+
+## 角色权限
+
+| 角色 | 代号 | 权限范围 |
+|------|------|---------|
+| 超级管理员 | super_admin | 全部权限 |
+| 管理员 | admin | 除系统配置外的所有权限 |
+| 销售 | sales | 客户管理、报价、查看订单 |
+| 操作 | operator | 订单操作、船期、单证 |
+| 财务 | finance | 费用管理、发票、报表 |
+| 查看者 | viewer | 只读权限 |
+
+## 安全注意事项
+
+⚠️ **生产部署前必须完成：**
+1. `SECRET_KEY` — 从环境变量读取，不要使用默认值（`python -c "import secrets; print(secrets.token_urlsafe(32))"`）
+2. `ALLOWED_ORIGINS` — 设置前端域名白名单，不要留空
+3. 数据库密码 — 修改 docker-compose.yml 中的默认密码
+4. MinIO 凭证 — 修改 MINIO_ROOT_USER/MINIO_ROOT_PASSWORD
+
+## 开发计划
+
+- [x] Phase 0: 基础架构（后端 API + 前端框架）
+- [x] Phase 1: MVP 核心功能（客户/订单/费用/仪表盘）
+- [x] 安全修复：订单状态流转 bug / CORS 配置化 / 注册鉴权
+- [ ] Phase 2: 业务深化（船期管理、单证模板、WebSocket 实时通知）
+- [ ] Phase 3: 智能化（数据分析报表、自动报价、AI 异常预警）
+- [ ] Phase 4: 生产就绪（压力测试、安全审计、多租户）
