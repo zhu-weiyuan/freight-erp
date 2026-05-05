@@ -1,13 +1,11 @@
 """订单管理路由。"""
-import uuid
-from datetime import datetime
 from typing import Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy.orm import Session
 
 from ...database import get_db
-from ...models.order import Order, OrderItem
+from ...models.order import Order
 from ...schemas.order import (
     OrderCreate, OrderUpdate, OrderResponse, OrderListResponse,
     OrderItemCreate, OrderItemResponse,
@@ -16,15 +14,9 @@ from ...core.security import get_current_user
 from ...core.permissions import require_permission
 from ...models.user import User
 from ...core.notifications import notify_order_status_changed
+from ...services.order_service import OrderService
 
 router = APIRouter()
-
-
-def _generate_order_no() -> str:
-    """生成订单号: FF + YYYYMMDD + 6位随机数。"""
-    date_str = datetime.utcnow().strftime("%Y%m%d")
-    rand_str = uuid.uuid4().hex[:6].upper()
-    return f"FF{date_str}{rand_str}"
 
 
 @router.get("/", response_model=dict)
@@ -62,20 +54,17 @@ async def create_order(
     db: Session = Depends(get_db),
 ):
     """创建新订单。"""
-    order_no = _generate_order_no()
-    order_data = data.model_dump(exclude={"items"})
-    order_data["order_no"] = order_no
-    order_data["sales_person_id"] = current_user.id
-    order = Order(**order_data)
-    db.add(order)
-    db.flush()
-    for item_in in data.items:
-        item = OrderItem(order_id=order.id, **item_in.model_dump())
-        db.add(item)
-    db.commit()
-    db.refresh(order)
-    # Notify
-    await notify_order_status_changed(order_no, "none", order.status, current_user.id)
+    service = OrderService(db)
+    order = service.create_order(
+        data=data.model_dump(exclude={"items"}),
+        items=[item.model_dump() for item in data.items],
+        sales_person_id=current_user.id,
+    )
+    # Notify (non-blocking)
+    try:
+        await notify_order_status_changed(order.order_no, "none", order.status.value if hasattr(order.status, 'value') else str(order.status), current_user.id)
+    except Exception:
+        pass
     return order
 
 
