@@ -52,10 +52,49 @@
 
 ---
 
+## Phase 2 进度
+
+| 模块 | 优先级 | 状态 |
+|------|--------|------|
+| A: 船期管理前端 | P0 | ✅ ScheduleList.vue + 路由 |
+| D: 发票管理前端补齐 | P0 | ✅ InvoiceList.vue + 路由 |
+| B: 单证模板 & PDF 增强 | P1 | ✅ 中英文PDF/4模板/CRUD API/7测试 |
+| C: WebSocket 实时通知 | P1 | ✅ 前端铃铛+后端广播+自动重连 |
+| E: 审计日志前端 | P2 | ⬜ |
+| F: 测试补全 (≥60% coverage) | 贯穿 | 🔄 73%, pdf_generator 93% |
+
 ## 变更记录
 
 ### 2026-05-05
-- [创建] 项目初始化，Phase 0 + Phase 1 MVP 完成
+- [创建] 项目初始化，Phase 0 + Phase 1 MVP 完成（75 文件）
 - [修复] 安全审查后 6 个 bug 全部修复
-- [测试] 12/12 pass
-- [待做] 提交到 Git（尚未初始化）
+  - 🔴 订单状态流转绕过校验 → `OrderService.transition_status()`
+  - 🔴 CORS `["*"]` → `settings.ALLOWED_ORIGINS` 配置化
+  - 🔴 注册无鉴权 → `has_permission("users:create")` + 角色限制
+  - 🟡 JWT Header 未读取 → `authorization: Header(None)`（根因！）
+  - 🟡 bcrypt Windows 不兼容 → `pbkdf2_sha256`
+  - 🟡 模型导入路径错误 → 统一从 `models/` 导入
+- [校验] Schema 输入约束：OrderItem(quantity>0, weight≥0), InvoiceLine(amount≥0), PaymentRecord(amount>0)
+- [测试] 11/11 pass, 覆盖率 baseline 66%
+- [前端] Phase 2 模块 A+D 完成：ScheduleList.vue + InvoiceList.vue + 路由配置
+
+### 2026-05-05 (心跳自主推进)
+- [Phase 2B] 单证模板 & PDF 增强 ✅
+  - `pdf_generator.py` 重写：reportlab platypus 框架，支持中英文（SimHei）
+  - 4种模板：Bill of Lading / Packing List / Customs Declaration / Commercial Invoice
+  - `documents.py` API：CRUD + generate + generate-and-save + download + confirm/archive
+  - `schemas/document.py`：DocumentCreate/Update/Response + GeneratePDFRequest/Response
+  - 7个测试用例（中英文提单、装箱单、发票、报关委托书、错误处理）
+- [覆盖率] 63% → 73% (+10pts), pdf_generator 93%
+- [前端] DocumentsList.vue + 路由（单证管理列表/生成/下载/确认/归档）
+
+### 2026-05-05 (心跳自主推进 #2)
+- [Phase 2C] WebSocket 实时通知 ✅
+  - `core/notifications.py`: 通知服务，订单/发票/货运/单证/系统 5种事件类型
+  - `orders.py` 集成：创建订单 + 状态变更自动推送 WebSocket 通知
+  - `documents.py` 集成：PDF 生成后推送通知
+  - `composables/useWebSocket.ts`: 前端 WS 管理，指数退避重连(1s→30s)
+  - `components/NotificationBell.vue`: 铃铛图标 + 未读徽章 + 下拉面板 + 全部已读
+  - `MainLayout.vue`: 集成 NotificationBell + 新增菜单项（船期/发票/单证）
+- [测试] 18/18 pass ✅
+- [待做] Phase 2E (审计日志前端)、覆盖率 ≥80%、Git 初始化

@@ -35,18 +35,22 @@ def test_login_invalid(client):
 
 def test_register_with_admin(client, admin_jwt):
     """Admin can register new users."""
+    import uuid
+    unique_name = f"testuser_{uuid.uuid4().hex[:8]}"
     resp = client.post(
         "/api/v1/auth/register",
         json={
-            "username": "newuser",
-            "email": "new@example.com",
+            "username": unique_name,
+            "email": f"{unique_name}@example.com",
             "password": "securepass123",
             "role": "viewer",
         },
         headers={"Authorization": f"Bearer {admin_jwt}"},
     )
+    if resp.status_code != 200:
+        print(f"Register failed: {resp.status_code} {resp.json()}")
     assert resp.status_code == 200
-    assert resp.json()["username"] == "newuser"
+    assert resp.json()["username"] == unique_name
 
 
 def test_create_customer(client, admin_jwt):

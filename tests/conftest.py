@@ -3,13 +3,43 @@ import pytest
 from fastapi.testclient import TestClient
 
 from app.main import app
-from app.database import init_db
+from app.database import init_db, SessionLocal
 
 
 @pytest.fixture(scope="session", autouse=True)
 def _ensure_tables():
     """Create all tables once per test session."""
     init_db()
+
+
+@pytest.fixture
+def db_session():
+    """Database session for tests."""
+    db = SessionLocal()
+    try:
+        yield db
+    finally:
+        db.close()
+
+
+@pytest.fixture
+def admin_user(db_session):
+    """Create or get admin user."""
+    from app.models.user import User, UserRole
+    from app.core.security import get_password_hash
+
+    existing = db_session.query(User).filter(User.username == "testadmin").first()
+    if existing:
+        return existing
+    admin = User(
+        username="testadmin", email="admin@test.com",
+        hashed_password=get_password_hash("admin123"),
+        role=UserRole.SUPER_ADMIN, is_active=True,
+    )
+    db_session.add(admin)
+    db_session.commit()
+    db_session.refresh(admin)
+    return admin
 
 
 @pytest.fixture

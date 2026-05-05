@@ -29,6 +29,22 @@
           <el-icon><Money /></el-icon>
           <template #title>费用结算</template>
         </el-menu-item>
+        <el-menu-item index="/shipments">
+          <el-icon><Van /></el-icon>
+          <template #title>船期管理</template>
+        </el-menu-item>
+        <el-menu-item index="/invoices">
+          <el-icon><Document /></el-icon>
+          <template #title>发票管理</template>
+        </el-menu-item>
+        <el-menu-item index="/documents">
+          <el-icon><Files /></el-icon>
+          <template #title>单证管理</template>
+        </el-menu-item>
+        <el-menu-item index="/audit">
+          <el-icon><DocumentCopy /></el-icon>
+          <template #title>审计日志</template>
+        </el-menu-item>
       </el-menu>
     </el-aside>
 
@@ -44,6 +60,7 @@
           </el-breadcrumb>
         </div>
         <div class="header-right">
+          <NotificationBell />
           <el-dropdown @command="handleCommand">
             <span class="user-info">
               {{ userStore.userInfo?.full_name || userStore.userInfo?.username }}
@@ -70,8 +87,9 @@ import { ref, computed } from 'vue'
 import { useRoute } from 'vue-router'
 import { useUserStore } from '@/stores/user'
 import {
-  Odometer, User, List, Money, Fold, Expand, ArrowDown,
+  Odometer, User, List, Money, Van, Document, Files, DocumentCopy, Fold, Expand, ArrowDown,
 } from '@element-plus/icons-vue'
+import NotificationBell from '@/components/NotificationBell.vue'
 
 const route = useRoute()
 const userStore = useUserStore()

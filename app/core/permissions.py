@@ -15,12 +15,13 @@ _PERMISSION_MATRIX: dict[UserRole, Set[str]] = {
         # All permissions
         "users:*", "customers:*", "orders:*", "shipments:*",
         "invoices:*", "schedules:*", "documents:*", "reports:*",
-        "system:*",
+        "system:*", "audit:*",
     },
     UserRole.ADMIN: {
         "users:read", "users:create", "users:update",
         "customers:*", "orders:*", "shipments:*",
         "invoices:*", "schedules:*", "documents:*", "reports:*",
+        "audit:view",
     },
     UserRole.SALES: {
         "customers:read", "customers:create", "customers:update",

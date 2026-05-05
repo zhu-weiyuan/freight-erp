@@ -4,6 +4,9 @@ from .customer import Customer, CustomerContact, FollowUpRecord, CustomerType, F
 from .order import Order, OrderItem, OrderStatus, TransportMode, TradeTerm
 from .shipment import Shipment, VesselSchedule, ShipmentStatus
 from .invoice import Invoice, InvoiceLine, InvoiceType, InvoiceStatus
+from .audit import AuditLog, AuditAction
+from .audit import AuditLog, AuditAction
+from .audit import AuditLog, AuditAction
 
 __all__ = [
     "User", "UserRole",

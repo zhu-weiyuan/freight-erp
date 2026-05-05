@@ -7,15 +7,15 @@ from ..models.order import OrderStatus, TransportMode, TradeTerm
 
 
 class OrderItemCreate(BaseModel):
-    description: str
-    hs_code: Optional[str] = None
-    quantity: int = 1
+    description: str = Field(..., min_length=1, max_length=500)
+    hs_code: Optional[str] = Field(None, max_length=10, pattern=r"^\d{4,10}$")
+    quantity: int = Field(1, gt=0)
     unit: Optional[str] = "pcs"
-    weight_per_unit: Optional[float] = None
-    volume_per_unit: Optional[float] = None
-    declared_value: Optional[float] = None
+    weight_per_unit: Optional[float] = Field(None, ge=0)
+    volume_per_unit: Optional[float] = Field(None, ge=0)
+    declared_value: Optional[float] = Field(None, ge=0)
     package_type: Optional[str] = None
-    package_count: Optional[int] = None
+    package_count: Optional[int] = Field(None, gt=0)
 
 
 class OrderItemResponse(BaseModel):
@@ -36,24 +36,24 @@ class OrderItemResponse(BaseModel):
 
 
 class OrderBase(BaseModel):
-    shipper_id: Optional[int] = None
-    consignee_id: Optional[int] = None
-    notify_party: Optional[str] = None
+    shipper_id: Optional[int] = Field(None, gt=0)
+    consignee_id: Optional[int] = Field(None, gt=0)
+    notify_party: Optional[str] = Field(None, max_length=200)
     transport_mode: TransportMode
     trade_term: TradeTerm = TradeTerm.FOB
-    port_of_loading: Optional[str] = None
-    port_of_discharge: Optional[str] = None
-    place_of_delivery: Optional[str] = None
-    container_type: Optional[str] = None
-    container_count: int = 1
-    total_weight: Optional[float] = None
-    total_volume: Optional[float] = None
-    piece_count: Optional[int] = None
+    port_of_loading: Optional[str] = Field(None, max_length=50)
+    port_of_discharge: Optional[str] = Field(None, max_length=50)
+    place_of_delivery: Optional[str] = Field(None, max_length=200)
+    container_type: Optional[str] = Field(None, max_length=50)
+    container_count: int = Field(1, gt=0)
+    total_weight: Optional[float] = Field(None, ge=0)
+    total_volume: Optional[float] = Field(None, ge=0)
+    piece_count: Optional[int] = Field(None, gt=0)
     pickup_date: Optional[date] = None
     etd: Optional[datetime] = None
     eta: Optional[datetime] = None
-    currency: str = "USD"
-    remarks: Optional[str] = None
+    currency: str = Field("USD", pattern=r"^[A-Z]{3}$")
+    remarks: Optional[str] = Field(None, max_length=2000)
 
 
 class OrderCreate(OrderBase):

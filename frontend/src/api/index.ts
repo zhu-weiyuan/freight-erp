@@ -27,3 +27,8 @@ api.interceptors.response.use(
 )
 
 export default api
+
+// Audit logs
+export function getAuditLogs(params: any) {
+  return api.get('/audit/', { params }).then(r => r.data)
+}

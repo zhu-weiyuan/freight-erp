@@ -1,17 +1,17 @@
 """发票/账单 Pydantic 模型。"""
 from datetime import datetime, date
 from typing import Optional, List
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from ..models.invoice import InvoiceType, InvoiceStatus
 
 
 class InvoiceLineCreate(BaseModel):
-    description: str
-    category: Optional[str] = None
-    quantity: float = 1
-    unit_price: float = 0
-    amount: float = 0
+    description: str = Field(..., min_length=1, max_length=500)
+    category: Optional[str] = Field(None, max_length=100)
+    quantity: float = Field(1, gt=0)
+    unit_price: float = Field(0, ge=0)
+    amount: float = Field(0, ge=0)
 
 
 class InvoiceLineResponse(BaseModel):
@@ -29,14 +29,14 @@ class InvoiceLineResponse(BaseModel):
 
 class InvoiceBase(BaseModel):
     invoice_type: InvoiceType
-    order_id: Optional[int] = None
-    customer_id: Optional[int] = None
-    vendor_id: Optional[int] = None
-    currency: str = "USD"
-    tax_rate: float = 0.06
-    payment_terms: Optional[str] = None
+    order_id: Optional[int] = Field(None, gt=0)
+    customer_id: Optional[int] = Field(None, gt=0)
+    vendor_id: Optional[int] = Field(None, gt=0)
+    currency: str = Field("USD", pattern=r"^[A-Z]{3}$")
+    tax_rate: float = Field(0.06, ge=0, le=1)
+    payment_terms: Optional[str] = Field(None, max_length=200)
     due_date: Optional[date] = None
-    notes: Optional[str] = None
+    notes: Optional[str] = Field(None, max_length=2000)
 
 
 class InvoiceCreate(InvoiceBase):
@@ -78,7 +78,7 @@ class InvoiceResponse(InvoiceBase):
 
 class PaymentRecord(BaseModel):
     """收付款记录。"""
-    amount: float
-    currency: str = "USD"
+    amount: float = Field(..., gt=0)
+    currency: str = Field("USD", pattern=r"^[A-Z]{3}$")
     payment_date: Optional[date] = None
-    notes: Optional[str] = None
+    notes: Optional[str] = Field(None, max_length=500)

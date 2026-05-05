@@ -5,7 +5,7 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from .config import settings
 from .database import init_db
-from .api.v1 import auth, customers, orders, shipments, invoices, dashboard
+from .api.v1 import auth, customers, orders, shipments, invoices, documents, dashboard, audit
 from .core.middleware import AuditMiddleware
 from .core.websocket import websocket_endpoint
 
@@ -48,6 +48,8 @@ app.include_router(orders.router, prefix="/api/v1/orders", tags=["订单管理"]
 app.include_router(shipments.router, prefix="/api/v1/shipments", tags=["货运跟踪"])
 app.include_router(invoices.router, prefix="/api/v1/invoices", tags=["费用结算"])
 app.include_router(dashboard.router, prefix="/api/v1/dashboard", tags=["仪表盘"])
+app.include_router(documents.router, prefix="/api/v1/documents", tags=["单证管理"])
+app.include_router(audit.router, prefix="/api/v1/audit", tags=["审计日志"])
 
 
 # WebSocket endpoint for real-time notifications
@@ -79,5 +81,7 @@ def root():
             {"name": "货运跟踪", "path": "/api/v1/shipments"},
             {"name": "费用结算", "path": "/api/v1/invoices"},
             {"name": "仪表盘", "path": "/api/v1/dashboard"},
+            {"name": "单证管理", "path": "/api/v1/documents"},
+            {"name": "审计日志", "path": "/api/v1/audit"},
         ],
     }

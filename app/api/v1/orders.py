@@ -14,6 +14,7 @@ from ...schemas.order import (
 )
 from .auth import _get_current_user
 from ...models.user import User
+from ...core.notifications import notify_order_status_changed
 
 router = APIRouter()
 
@@ -53,7 +54,7 @@ def list_orders(
 
 
 @router.post("/", response_model=OrderResponse)
-def create_order(
+async def create_order(
     data: OrderCreate,
     current_user: User = Depends(_get_current_user),
     db: Session = Depends(get_db),
@@ -71,6 +72,8 @@ def create_order(
         db.add(item)
     db.commit()
     db.refresh(order)
+    # Notify
+    await notify_order_status_changed(order_no, "none", order.status, current_user.id)
     return order
 
 
@@ -97,7 +100,7 @@ def update_order(order_id: int, data: OrderUpdate, db: Session = Depends(get_db)
 
 
 @router.post("/{order_id}/status", response_model=OrderResponse)
-def update_order_status(
+async def update_order_status(
     order_id: int,
     status_update: dict,  # {"status": "booking"}
     current_user: User = Depends(_get_current_user),
@@ -118,7 +121,22 @@ def update_order_status(
 
     service = OrderService(db)
     try:
+        # Capture old status before transition
+        old_order = db.query(Order).filter(Order.id == order_id).first()
+        old_status_str = old_order.status.value if old_order else "unknown"
+
         order = service.transition_status(order_id, new_status, operator_id=current_user.id)
     except ValueError as e:
         raise HTTPException(status_code=400, detail=str(e))
+
+    # Notify about status change (non-blocking)
+    try:
+        await notify_order_status_changed(
+            order.order_no,
+            old_status_str,
+            new_status.value,
+            current_user.id,
+        )
+    except Exception:
+        pass  # Don't block the response if notification fails
     return order

@@ -49,6 +49,30 @@ const routes: RouteRecordRaw[] = [
         component: () => import('@/views/billing/BillingList.vue'),
         meta: { title: '费用结算', icon: 'Money' },
       },
+      {
+        path: 'shipments',
+        name: 'Shipments',
+        component: () => import('@/views/shipments/ScheduleList.vue'),
+        meta: { title: '船期管理', icon: 'Ship' },
+      },
+      {
+        path: 'invoices',
+        name: 'Invoices',
+        component: () => import('@/views/invoices/InvoiceList.vue'),
+        meta: { title: '发票管理', icon: 'Document' },
+      },
+      {
+        path: 'documents',
+        name: 'Documents',
+        component: () => import('@/views/documents/DocumentsList.vue'),
+        meta: { title: '单证管理', icon: 'Files' },
+      },
+      {
+        path: 'audit',
+        name: 'AuditLog',
+        component: () => import('@/views/audit/AuditLog.vue'),
+        meta: { title: '审计日志', icon: 'Document' },
+      },
     ],
   },
 ]
