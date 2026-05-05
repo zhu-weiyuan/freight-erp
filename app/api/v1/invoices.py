@@ -9,7 +9,7 @@ from sqlalchemy.orm import Session
 from ...database import get_db
 from ...models.invoice import Invoice, InvoiceLine
 from ...schemas.invoice import (
-    InvoiceCreate, InvoiceUpdate, InvoiceResponse,
+    InvoiceCreate, InvoiceUpdate, InvoiceResponse, InvoiceListResponse,
     InvoiceLineCreate, InvoiceLineResponse,
     PaymentRecord,
 )
@@ -46,7 +46,12 @@ def list_invoices(
         q = q.filter(Invoice.customer_id == customer_id)
     total = q.count()
     items = q.order_by(Invoice.created_at.desc()).offset(skip).limit(limit).all()
-    return {"total": total, "skip": skip, "limit": limit, "items": items}
+    return {
+        "total": total,
+        "skip": skip,
+        "limit": limit,
+        "items": [InvoiceListResponse.model_validate(i) for i in items],
+    }
 
 
 @router.post("/", response_model=InvoiceResponse)
@@ -76,7 +81,9 @@ def create_invoice(
     db.flush()
     for line_in in data.lines:
         amount = line_in.amount or (line_in.quantity * line_in.unit_price)
-        line = InvoiceLine(invoice_id=invoice.id, **line_in.model_dump(), amount=amount)
+        line_data = line_in.model_dump(exclude={"amount"})
+        line_data["amount"] = amount
+        line = InvoiceLine(invoice_id=invoice.id, **line_data)
         db.add(line)
     db.commit()
     db.refresh(invoice)

@@ -43,6 +43,26 @@ class InvoiceCreate(InvoiceBase):
     lines: List[InvoiceLineCreate] = []
 
 
+class InvoiceListResponse(BaseModel):
+    """发票列表响应（不含明细行）。"""
+    id: int
+    invoice_no: str
+    invoice_type: InvoiceType
+    status: InvoiceStatus
+    currency: str
+    subtotal: float = 0
+    tax_amount: float = 0
+    total_amount: float = 0
+    paid_amount: float = 0
+    invoice_date: date
+    due_date: Optional[date] = None
+    notes: Optional[str] = None
+    created_at: datetime
+
+    class Config:
+        from_attributes = True
+
+
 class InvoiceUpdate(BaseModel):
     status: Optional[InvoiceStatus] = None
     subtotal: Optional[float] = None

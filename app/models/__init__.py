@@ -5,8 +5,7 @@ from .order import Order, OrderItem, OrderStatus, TransportMode, TradeTerm
 from .shipment import Shipment, VesselSchedule, ShipmentStatus
 from .invoice import Invoice, InvoiceLine, InvoiceType, InvoiceStatus
 from .audit import AuditLog, AuditAction
-from .audit import AuditLog, AuditAction
-from .audit import AuditLog, AuditAction
+from .report import Report, ReportType
 
 __all__ = [
     "User", "UserRole",
@@ -14,4 +13,6 @@ __all__ = [
     "Order", "OrderItem", "OrderStatus", "TransportMode", "TradeTerm",
     "Shipment", "VesselSchedule", "ShipmentStatus",
     "Invoice", "InvoiceLine", "InvoiceType", "InvoiceStatus",
+    "AuditLog", "AuditAction",
+    "Report", "ReportType",
 ]
