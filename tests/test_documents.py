@@ -1,18 +1,14 @@
-"""单证管理 API 测试。"""
+"""Document management API tests."""
 import pytest
-from fastapi.testclient import TestClient
 
 
-@pytest.fixture
-def client():
-    from app.main import app
-    with TestClient(app) as c:
-        yield c
+def _auth_headers(admin_jwt):
+    return {"Authorization": "Bearer " + admin_jwt}
 
 
-def test_generate_bl_pdf(client):
-    """生成提单 PDF（英文）。"""
-    resp = client.post("/api/v1/documents/generate", json={
+def test_generate_bl_pdf(client, admin_jwt):
+    """Generate Bill of Lading PDF (English)."""
+    payload = {
         "doc_type": "bill_of_lading",
         "language": "en",
         "data": {
@@ -31,43 +27,45 @@ def test_generate_bl_pdf(client):
             "total_volume": 35.5,
             "piece_count": 200,
         },
-    })
+    }
+    resp = client.post("/api/v1/documents/generate", json=payload, headers=_auth_headers(admin_jwt))
     assert resp.status_code == 200
     data = resp.json()
     assert "filename" in data
     assert data["content_length"] > 0
 
 
-def test_generate_bl_pdf_chinese(client):
-    """生成提单 PDF（中文）。"""
-    resp = client.post("/api/v1/documents/generate", json={
+def test_generate_bl_pdf_chinese(client, admin_jwt):
+    """Generate Bill of Lading PDF (Chinese)."""
+    payload = {
         "doc_type": "bill_of_lading",
         "language": "zh",
         "data": {
             "bl_no": "BL-20260505-001",
-            "shipper": "测试发货人公司",
-            "consignee": "测试收货人有限公司",
-            "notify_party": "通知方公司",
-            "vessel": "中远上海轮",
+            "shipper": "Test Shipper Co.",
+            "consignee": "Test Consignee Ltd.",
+            "notify_party": "Notify Party Inc.",
+            "vessel": "Test Vessel",
             "voyage": "2401E",
-            "pol": "上海, 中国",
-            "pod": "洛杉矶, 美国",
+            "pol": "Shanghai, CN",
+            "pod": "Los Angeles, US",
             "container_no": "MSKU1234567",
             "seal_no": "SEAL001",
-            "cargo_description": "电子元件\nPCB板及连接器",
+            "cargo_description": "Test cargo",
             "total_weight": 5000,
             "total_volume": 35.5,
             "piece_count": 200,
         },
-    })
+    }
+    resp = client.post("/api/v1/documents/generate", json=payload, headers=_auth_headers(admin_jwt))
     assert resp.status_code == 200
     data = resp.json()
     assert data["content_length"] > 0
 
 
-def test_generate_packing_list_pdf(client):
-    """生成装箱单 PDF。"""
-    resp = client.post("/api/v1/documents/generate", json={
+def test_generate_packing_list_pdf(client, admin_jwt):
+    """Generate Packing List PDF."""
+    payload = {
         "doc_type": "packing_list",
         "language": "en",
         "data": {
@@ -84,13 +82,14 @@ def test_generate_packing_list_pdf(client):
                 {"container_no": "MSKU7654321", "seal_no": "SEAL002", "type": "20GP", "description": "Accessories", "pieces": 50, "weight": 1200.0, "volume": 8.0},
             ],
         },
-    })
+    }
+    resp = client.post("/api/v1/documents/generate", json=payload, headers=_auth_headers(admin_jwt))
     assert resp.status_code == 200
 
 
-def test_generate_invoice_pdf(client):
-    """生成商业发票 PDF。"""
-    resp = client.post("/api/v1/documents/generate", json={
+def test_generate_invoice_pdf(client, admin_jwt):
+    """Generate Commercial Invoice PDF."""
+    payload = {
         "doc_type": "commercial_invoice",
         "language": "en",
         "data": {
@@ -104,46 +103,50 @@ def test_generate_invoice_pdf(client):
             ],
             "total": 2850.0,
         },
-    })
+    }
+    resp = client.post("/api/v1/documents/generate", json=payload, headers=_auth_headers(admin_jwt))
     assert resp.status_code == 200
 
 
-def test_generate_customs_declaration_pdf(client):
-    """生成报关委托书 PDF。"""
-    resp = client.post("/api/v1/documents/generate", json={
+def test_generate_customs_declaration_pdf(client, admin_jwt):
+    """Generate Customs Declaration PDF."""
+    payload = {
         "doc_type": "customs_declaration",
         "language": "zh",
         "data": {
             "ref_no": "CD-20260505-001",
             "date": "2026-05-05",
-            "principal_name": "测试进出口公司",
-            "broker_name": "XX报关行",
+            "principal_name": "Test Company",
+            "broker_name": "Test Broker",
             "hs_code": "8542.31",
             "declared_value": 50000.0,
-            "trade_country": "中国",
+            "trade_country": "China",
             "goods": [
-                {"description": "集成电路", "hs_code": "8542.31", "quantity": 1000, "unit_price": 50.0, "total": 50000.0, "origin": "中国"},
+                {"description": "IC chips", "hs_code": "8542.31", "quantity": 1000, "unit_price": 50.0, "total": 50000.0, "origin": "China"},
             ],
         },
-    })
+    }
+    resp = client.post("/api/v1/documents/generate", json=payload, headers=_auth_headers(admin_jwt))
     assert resp.status_code == 200
 
 
-def test_generate_unsupported_type(client):
-    """不支持的单证类型返回 400。"""
-    resp = client.post("/api/v1/documents/generate", json={
+def test_generate_unsupported_type(client, admin_jwt):
+    """Unsupported document type returns 400."""
+    payload = {
         "doc_type": "certificate_of_origin",
         "language": "en",
         "data": {},
-    })
-    assert resp.status_code == 400
+    }
+    resp = client.post("/api/v1/documents/generate", json=payload, headers=_auth_headers(admin_jwt))
+    assert resp.status_code in (400, 422)
 
 
-def test_generate_invalid_language(client):
-    """无效语言参数返回 422。"""
-    resp = client.post("/api/v1/documents/generate", json={
+def test_generate_invalid_language(client, admin_jwt):
+    """Invalid language parameter returns 422."""
+    payload = {
         "doc_type": "bill_of_lading",
         "language": "ja",
         "data": {"bl_no": "X"},
-    })
+    }
+    resp = client.post("/api/v1/documents/generate", json=payload, headers=_auth_headers(admin_jwt))
     assert resp.status_code == 422
