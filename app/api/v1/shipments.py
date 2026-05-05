@@ -7,6 +7,9 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy.orm import Session
 
 from ...database import get_db
+from ...core.security import get_current_user
+from ...core.permissions import require_permission
+from ...models.user import User
 from ...models.shipment import Shipment, VesselSchedule
 from ...schemas.shipment import (
     ShipmentCreate, ShipmentUpdate, ShipmentResponse,
@@ -31,6 +34,7 @@ def list_schedules(
     carrier: Optional[str] = None,
     status: Optional[str] = None,
     db: Session = Depends(get_db),
+    _user: User = Depends(require_permission("shipments:read")),
 ):
     """船期列表。"""
     q = db.query(VesselSchedule)
@@ -44,7 +48,7 @@ def list_schedules(
 
 
 @router.post("/schedules", response_model=VesselScheduleResponse)
-def create_schedule(data: VesselScheduleCreate, db: Session = Depends(get_db)):
+def create_schedule(data: VesselScheduleCreate, db: Session = Depends(get_db), _user: User = Depends(require_permission("shipments:update"))):
     """添加船期。"""
     schedule = VesselSchedule(**data.model_dump())
     db.add(schedule)
@@ -54,7 +58,7 @@ def create_schedule(data: VesselScheduleCreate, db: Session = Depends(get_db)):
 
 
 @router.put("/schedules/{schedule_id}", response_model=VesselScheduleResponse)
-def update_schedule(schedule_id: int, data: VesselScheduleUpdate, db: Session = Depends(get_db)):
+def update_schedule(schedule_id: int, data: VesselScheduleUpdate, db: Session = Depends(get_db), _user: User = Depends(require_permission("shipments:update"))):
     """更新船期。"""
     schedule = db.query(VesselSchedule).filter(VesselSchedule.id == schedule_id).first()
     if not schedule:
@@ -75,6 +79,7 @@ def list_shipments(
     order_id: Optional[int] = None,
     status: Optional[str] = None,
     db: Session = Depends(get_db),
+    _user: User = Depends(require_permission("shipments:read")),
 ):
     """货运跟踪列表。"""
     q = db.query(Shipment)
@@ -88,7 +93,7 @@ def list_shipments(
 
 
 @router.post("/", response_model=ShipmentResponse)
-def create_shipment(data: ShipmentCreate, db: Session = Depends(get_db)):
+def create_shipment(data: ShipmentCreate, db: Session = Depends(get_db), _user: User = Depends(require_permission("shipments:update"))):
     """创建货运跟踪。"""
     shipment_no = _generate_shipment_no()
     shipment = Shipment(shipment_no=shipment_no, **data.model_dump())
@@ -99,7 +104,7 @@ def create_shipment(data: ShipmentCreate, db: Session = Depends(get_db)):
 
 
 @router.put("/{shipment_id}", response_model=ShipmentResponse)
-def update_shipment(shipment_id: int, data: ShipmentUpdate, db: Session = Depends(get_db)):
+def update_shipment(shipment_id: int, data: ShipmentUpdate, db: Session = Depends(get_db), _user: User = Depends(require_permission("shipments:update"))):
     """更新货运跟踪。"""
     shipment = db.query(Shipment).filter(Shipment.id == shipment_id).first()
     if not shipment:
@@ -112,7 +117,7 @@ def update_shipment(shipment_id: int, data: ShipmentUpdate, db: Session = Depend
 
 
 @router.get("/{shipment_id}", response_model=ShipmentResponse)
-def get_shipment(shipment_id: int, db: Session = Depends(get_db)):
+def get_shipment(shipment_id: int, db: Session = Depends(get_db), _user: User = Depends(require_permission("shipments:read"))):
     """获取货运跟踪详情。"""
     shipment = db.query(Shipment).filter(Shipment.id == shipment_id).first()
     if not shipment:

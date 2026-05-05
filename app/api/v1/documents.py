@@ -13,7 +13,9 @@ from ...schemas.document import (
     DocumentCreate, DocumentUpdate, DocumentResponse,
     GeneratePDFRequest, GeneratePDFResponse,
 )
+from ...core.security import get_current_user
 from ...core.permissions import require_permission
+from ...models.user import User
 from ...core.notifications import notify_document_generated
 from ...utils.pdf_generator import generate_document_pdf
 
@@ -24,7 +26,8 @@ router = APIRouter()
 
 @router.get("/", response_model=list[DocumentResponse])
 def list_documents(
-    skip: int = 0, limit: int = 100, doc_type: Optional[str] = None, status_filter: Optional[str] = None, db: Session = Depends(get_db)
+    skip: int = 0, limit: int = 100, doc_type: Optional[str] = None, status_filter: Optional[str] = None, db: Session = Depends(get_db),
+    _user: User = Depends(require_permission("documents:read")),
 ):
     """列出单证。"""
     query = db.query(Document)
@@ -36,7 +39,7 @@ def list_documents(
 
 
 @router.get("/{doc_id}", response_model=DocumentResponse)
-def get_document(doc_id: int, db: Session = Depends(get_db)):
+def get_document(doc_id: int, db: Session = Depends(get_db), _user: User = Depends(require_permission("documents:read"))):
     """获取单证详情。"""
     doc = db.query(Document).filter(Document.id == doc_id).first()
     if not doc:
@@ -95,7 +98,7 @@ def delete_document(doc_id: int, db: Session = Depends(get_db), _user=Depends(re
 # --- PDF 生成 ---
 
 @router.post("/generate", response_model=GeneratePDFResponse)
-def generate_pdf(req: GeneratePDFRequest):
+def generate_pdf(req: GeneratePDFRequest, _user: User = Depends(require_permission("documents:create"))):
     """生成单证 PDF。
 
     Args:
@@ -160,7 +163,7 @@ async def generate_and_save(
 
 
 @router.get("/download/{doc_id}")
-def download_pdf(doc_id: int, db: Session = Depends(get_db)):
+def download_pdf(doc_id: int, db: Session = Depends(get_db), _user: User = Depends(require_permission("documents:read"))):
     """下载单证 PDF。"""
     doc = db.query(Document).filter(Document.id == doc_id).first()
     if not doc:

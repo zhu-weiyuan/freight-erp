@@ -12,7 +12,8 @@ from ...schemas.order import (
     OrderCreate, OrderUpdate, OrderResponse, OrderListResponse,
     OrderItemCreate, OrderItemResponse,
 )
-from .auth import _get_current_user
+from ...core.security import get_current_user
+from ...core.permissions import require_permission
 from ...models.user import User
 from ...core.notifications import notify_order_status_changed
 
@@ -34,6 +35,7 @@ def list_orders(
     transport_mode: Optional[str] = None,
     keyword: Optional[str] = None,
     db: Session = Depends(get_db),
+    _user: User = Depends(require_permission("orders:read")),
 ):
     """订单列表（分页 + 筛选）。"""
     q = db.query(Order)
@@ -56,7 +58,7 @@ def list_orders(
 @router.post("/", response_model=OrderResponse)
 async def create_order(
     data: OrderCreate,
-    current_user: User = Depends(_get_current_user),
+    current_user: User = Depends(require_permission("orders:create")),
     db: Session = Depends(get_db),
 ):
     """创建新订单。"""
@@ -78,7 +80,7 @@ async def create_order(
 
 
 @router.get("/{order_id}", response_model=OrderResponse)
-def get_order(order_id: int, db: Session = Depends(get_db)):
+def get_order(order_id: int, db: Session = Depends(get_db), _user: User = Depends(require_permission("orders:read"))):
     """获取订单详情。"""
     order = db.query(Order).filter(Order.id == order_id).first()
     if not order:
@@ -87,7 +89,7 @@ def get_order(order_id: int, db: Session = Depends(get_db)):
 
 
 @router.put("/{order_id}", response_model=OrderResponse)
-def update_order(order_id: int, data: OrderUpdate, db: Session = Depends(get_db)):
+def update_order(order_id: int, data: OrderUpdate, db: Session = Depends(get_db), _user: User = Depends(require_permission("orders:update"))):
     """更新订单。"""
     order = db.query(Order).filter(Order.id == order_id).first()
     if not order:
@@ -103,7 +105,7 @@ def update_order(order_id: int, data: OrderUpdate, db: Session = Depends(get_db)
 async def update_order_status(
     order_id: int,
     status_update: dict,  # {"status": "booking"}
-    current_user: User = Depends(_get_current_user),
+    current_user: User = Depends(require_permission("orders:update")),
     db: Session = Depends(get_db),
 ):
     """更新订单状态（快捷接口，走状态机校验）。"""

@@ -13,7 +13,8 @@ from ...schemas.invoice import (
     InvoiceLineCreate, InvoiceLineResponse,
     PaymentRecord,
 )
-from .auth import _get_current_user
+from ...core.security import get_current_user
+from ...core.permissions import require_permission
 from ...models.user import User
 
 router = APIRouter()
@@ -35,6 +36,7 @@ def list_invoices(
     status: Optional[str] = None,
     customer_id: Optional[int] = None,
     db: Session = Depends(get_db),
+    _user: User = Depends(require_permission("invoices:read")),
 ):
     """发票列表（分页 + 筛选）。"""
     q = db.query(Invoice)
@@ -57,7 +59,7 @@ def list_invoices(
 @router.post("/", response_model=InvoiceResponse)
 def create_invoice(
     data: InvoiceCreate,
-    current_user: User = Depends(_get_current_user),
+    current_user: User = Depends(require_permission("invoices:create")),
     db: Session = Depends(get_db),
 ):
     """创建发票。"""
@@ -91,7 +93,7 @@ def create_invoice(
 
 
 @router.get("/{invoice_id}", response_model=InvoiceResponse)
-def get_invoice(invoice_id: int, db: Session = Depends(get_db)):
+def get_invoice(invoice_id: int, db: Session = Depends(get_db), _user: User = Depends(require_permission("invoices:read"))):
     """获取发票详情。"""
     invoice = db.query(Invoice).filter(Invoice.id == invoice_id).first()
     if not invoice:
@@ -100,7 +102,7 @@ def get_invoice(invoice_id: int, db: Session = Depends(get_db)):
 
 
 @router.put("/{invoice_id}", response_model=InvoiceResponse)
-def update_invoice(invoice_id: int, data: InvoiceUpdate, db: Session = Depends(get_db)):
+def update_invoice(invoice_id: int, data: InvoiceUpdate, db: Session = Depends(get_db), _user: User = Depends(require_permission("invoices:update"))):
     """更新发票。"""
     invoice = db.query(Invoice).filter(Invoice.id == invoice_id).first()
     if not invoice:
@@ -117,6 +119,7 @@ def record_payment(
     invoice_id: int,
     payment: PaymentRecord,
     db: Session = Depends(get_db),
+    _user: User = Depends(require_permission("invoices:update")),
 ):
     """记录付款。"""
     invoice = db.query(Invoice).filter(Invoice.id == invoice_id).first()
@@ -133,7 +136,7 @@ def record_payment(
 
 
 @router.post("/{invoice_id}/issue", response_model=InvoiceResponse)
-def issue_invoice(invoice_id: int, db: Session = Depends(get_db)):
+def issue_invoice(invoice_id: int, db: Session = Depends(get_db), _user: User = Depends(require_permission("invoices:create"))):
     """开具发票（状态从 draft → issued）。"""
     invoice = db.query(Invoice).filter(Invoice.id == invoice_id).first()
     if not invoice:

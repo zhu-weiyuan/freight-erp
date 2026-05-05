@@ -7,6 +7,8 @@ from sqlalchemy import func
 from sqlalchemy.orm import Session
 
 from ...database import get_db
+from ...core.security import get_current_user
+from ...models.user import User
 from ...models.order import Order, OrderStatus
 from ...models.invoice import Invoice, InvoiceStatus
 from ...models.customer import Customer
@@ -16,7 +18,7 @@ router = APIRouter()
 
 
 @router.get("/")
-def get_dashboard(db: Session = Depends(get_db)):
+def get_dashboard(db: Session = Depends(get_db), _user: User = Depends(get_current_user)):
     """仪表盘数据概览。"""
     now = datetime.utcnow()
     today = now.date()

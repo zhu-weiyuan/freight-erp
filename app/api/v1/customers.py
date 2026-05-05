@@ -11,7 +11,8 @@ from ...schemas.customer import (
     ContactCreate, ContactResponse,
     FollowUpCreate, FollowUpResponse,
 )
-from .auth import _get_current_user
+from ...core.security import get_current_user
+from ...core.permissions import require_permission
 from ...models.user import User
 
 router = APIRouter()
@@ -25,6 +26,7 @@ def list_customers(
     customer_type: Optional[str] = None,
     status: Optional[str] = None,
     db: Session = Depends(get_db),
+    _user: User = Depends(require_permission("customers:read")),
 ):
     """客户列表（分页 + 搜索）。"""
     q = db.query(Customer)
@@ -45,7 +47,7 @@ def list_customers(
 
 
 @router.post("/", response_model=CustomerResponse)
-def create_customer(data: CustomerCreate, db: Session = Depends(get_db)):
+def create_customer(data: CustomerCreate, db: Session = Depends(get_db), _user: User = Depends(require_permission("customers:create"))):
     """创建客户。"""
     customer = Customer(**data.model_dump(exclude={"contacts"}))
     db.add(customer)
@@ -59,7 +61,7 @@ def create_customer(data: CustomerCreate, db: Session = Depends(get_db)):
 
 
 @router.get("/{customer_id}", response_model=CustomerResponse)
-def get_customer(customer_id: int, db: Session = Depends(get_db)):
+def get_customer(customer_id: int, db: Session = Depends(get_db), _user: User = Depends(require_permission("customers:read"))):
     """获取客户详情。"""
     customer = db.query(Customer).filter(Customer.id == customer_id).first()
     if not customer:
@@ -68,7 +70,7 @@ def get_customer(customer_id: int, db: Session = Depends(get_db)):
 
 
 @router.put("/{customer_id}", response_model=CustomerResponse)
-def update_customer(customer_id: int, data: CustomerUpdate, db: Session = Depends(get_db)):
+def update_customer(customer_id: int, data: CustomerUpdate, db: Session = Depends(get_db), _user: User = Depends(require_permission("customers:update"))):
     """更新客户。"""
     customer = db.query(Customer).filter(Customer.id == customer_id).first()
     if not customer:
@@ -81,7 +83,7 @@ def update_customer(customer_id: int, data: CustomerUpdate, db: Session = Depend
 
 
 @router.delete("/{customer_id}")
-def delete_customer(customer_id: int, db: Session = Depends(get_db)):
+def delete_customer(customer_id: int, db: Session = Depends(get_db), _user: User = Depends(require_permission("customers:delete"))):
     """删除客户（软删除，标记为 inactive）。"""
     customer = db.query(Customer).filter(Customer.id == customer_id).first()
     if not customer:
@@ -94,7 +96,7 @@ def delete_customer(customer_id: int, db: Session = Depends(get_db)):
 # --- Contacts ---
 
 @router.post("/{customer_id}/contacts", response_model=ContactResponse)
-def add_contact(customer_id: int, data: ContactCreate, db: Session = Depends(get_db)):
+def add_contact(customer_id: int, data: ContactCreate, db: Session = Depends(get_db), _user: User = Depends(require_permission("customers:update"))):
     """添加联系人。"""
     customer = db.query(Customer).filter(Customer.id == customer_id).first()
     if not customer:
@@ -112,7 +114,7 @@ def add_contact(customer_id: int, data: ContactCreate, db: Session = Depends(get
 def add_follow_up(
     customer_id: int,
     data: FollowUpCreate,
-    current_user: User = Depends(_get_current_user),
+    current_user: User = Depends(require_permission("customers:update")),
     db: Session = Depends(get_db),
 ):
     """添加跟进记录。"""
@@ -133,7 +135,7 @@ def add_follow_up(
 
 
 @router.get("/{customer_id}/follow-ups", response_model=list[FollowUpResponse])
-def list_follow_ups(customer_id: int, skip: int = 0, limit: int = 50, db: Session = Depends(get_db)):
+def list_follow_ups(customer_id: int, skip: int = 0, limit: int = 50, db: Session = Depends(get_db), _user: User = Depends(require_permission("customers:read"))):
     """获取跟进记录列表。"""
     records = (
         db.query(FollowUpRecord)

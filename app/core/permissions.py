@@ -1,11 +1,9 @@
 """RBAC 权限控制。"""
-from functools import wraps
 from typing import Optional, Set
 
 from fastapi import Depends, HTTPException, status
-from sqlalchemy.orm import Session
 
-from ..database import get_db
+from ..core.security import get_current_user
 from ..models.user import User, UserRole
 
 
@@ -78,8 +76,7 @@ def has_permission(user: User, permission: str) -> bool:
 
 def require_permission(permission: str):
     """FastAPI dependency that requires a specific permission."""
-    def _check(current_user: User = Depends(get_current_active_user),
-               db: Session = Depends(get_db)):
+    def _check(current_user: User = Depends(get_current_user)):
         if not has_permission(current_user, permission):
             raise HTTPException(
                 status_code=status.HTTP_403_FORBIDDEN,
@@ -87,21 +84,3 @@ def require_permission(permission: str):
             )
         return current_user
     return _check
-
-
-async def get_current_active_user(
-    token: str,
-    db: Session = Depends(get_db),
-):
-    """Get current active user from JWT token. (Called by auth dependency)"""
-    from .security import decode_access_token
-    payload = decode_access_token(token)
-    if payload is None:
-        raise HTTPException(status_code=401, detail="无效的认证令牌")
-    user_id = payload.get("sub")
-    if not user_id:
-        raise HTTPException(status_code=401, detail="令牌信息不完整")
-    user = db.query(User).filter(User.id == int(user_id)).first()
-    if user is None or not user.is_active:
-        raise HTTPException(status_code=401, detail="用户不存在或已禁用")
-    return user

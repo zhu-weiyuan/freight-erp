@@ -12,6 +12,7 @@ from ...core.security import (
     get_password_hash,
     create_access_token,
     decode_access_token,
+    get_current_user as _get_current_user,
 )
 from ...schemas.user import (
     Token, LoginRequest, UserCreate, UserResponse, UserUpdate, ChangePasswordRequest,
@@ -19,27 +20,6 @@ from ...schemas.user import (
 
 router = APIRouter()
 
-
-# --- Internal dependencies ---
-
-async def _get_current_user(
-    authorization: Optional[str] = Header(None),
-    db: Session = Depends(get_db),
-) -> User:
-    """从 Authorization header 获取当前用户。"""
-    if not authorization or not authorization.startswith("Bearer "):
-        raise HTTPException(status_code=401, detail="缺少认证令牌")
-    token = authorization.split(" ", 1)[1]
-    payload = decode_access_token(token)
-    if payload is None:
-        raise HTTPException(status_code=401, detail="无效的认证令牌")
-    user_id = payload.get("sub")
-    if not user_id:
-        raise HTTPException(status_code=401, detail="令牌信息不完整")
-    user = db.query(User).filter(User.id == int(user_id)).first()
-    if user is None or not user.is_active:
-        raise HTTPException(status_code=401, detail="用户不存在或已禁用")
-    return user
 
 
 @router.post("/login", response_model=Token)

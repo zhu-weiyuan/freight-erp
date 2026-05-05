@@ -69,18 +69,18 @@ def test_create_customer(client, admin_jwt):
     assert resp.json()["name"] == "Test Customer Co."
 
 
-def test_list_customers(client):
+def test_list_customers(client, admin_jwt):
     """List customers returns proper format."""
-    resp = client.get("/api/v1/customers/")
+    resp = client.get("/api/v1/customers/", headers={"Authorization": f"Bearer {admin_jwt}"})
     assert resp.status_code == 200
     data = resp.json()
     assert "total" in data
     assert "items" in data
 
 
-def test_dashboard(client):
+def test_dashboard(client, admin_jwt):
     """Dashboard returns summary data."""
-    resp = client.get("/api/v1/dashboard/")
+    resp = client.get("/api/v1/dashboard/", headers={"Authorization": f"Bearer {admin_jwt}"})
     assert resp.status_code == 200
     data = resp.json()
     assert "summary" in data
