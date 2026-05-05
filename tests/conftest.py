@@ -17,7 +17,7 @@ from app.database import engine, SessionLocal, Base
 # Import all models to register with Base.metadata
 from app.models import (  # noqa: F401
     user, customer, order, shipment, invoice,
-    document, audit, report,
+    document, audit, report, charge_template,
 )
 
 # Create tables IMMEDIATELY at module import time (before any test runs)

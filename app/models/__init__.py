@@ -6,6 +6,7 @@ from .shipment import Shipment, VesselSchedule, ShipmentStatus
 from .invoice import Invoice, InvoiceLine, InvoiceType, InvoiceStatus
 from .audit import AuditLog, AuditAction
 from .report import Report, ReportType
+from .charge_template import ChargeTemplate, ChargeCategory, ChargeUnit
 
 __all__ = [
     "User", "UserRole",
@@ -15,4 +16,5 @@ __all__ = [
     "Invoice", "InvoiceLine", "InvoiceType", "InvoiceStatus",
     "AuditLog", "AuditAction",
     "Report", "ReportType",
+    "ChargeTemplate", "ChargeCategory", "ChargeUnit",
 ]

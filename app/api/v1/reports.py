@@ -5,6 +5,8 @@ from typing import Optional
 from fastapi import APIRouter, Depends, Query
 
 from ...database import get_db
+from ...core.security import get_current_user
+from ...models.user import User
 from ...services.report_service import (
     generate_customer_revenue_report,
     generate_route_volume_report,
@@ -30,6 +32,7 @@ router = APIRouter()
 def customer_revenue(
     req: CustomerReportRequest,
     db=Depends(get_db),
+    _user: User = Depends(get_current_user),
 ):
     """客户收入分析报表。
 
@@ -50,6 +53,7 @@ def customer_revenue(
 def route_volume(
     req: RouteReportRequest,
     db=Depends(get_db),
+    _user: User = Depends(get_current_user),
 ):
     """航线货量分析报表。
 
@@ -70,6 +74,7 @@ def route_volume(
 def profit_analysis(
     req: ProfitReportRequest,
     db=Depends(get_db),
+    _user: User = Depends(get_current_user),
 ):
     """利润分析报表。
 
@@ -90,6 +95,7 @@ def profit_analysis(
 def monthly_summary(
     req: ReportRequest,
     db=Depends(get_db),
+    _user: User = Depends(get_current_user),
 ):
     """月度业务汇总报表。
 
@@ -112,6 +118,7 @@ def customer_revenue_quick(
     sort_by: str = Query("revenue", pattern=r"^(revenue|order_count|profit)$"),
     limit: int = Query(50, ge=1, le=200),
     db=Depends(get_db),
+    _user: User = Depends(get_current_user),
 ):
     """快捷查询：最近 N 个月的客户收入分析。"""
     end_date = date.today()
@@ -128,6 +135,7 @@ def route_volume_quick(
     sort_by: str = Query("volume", pattern=r"^(volume|revenue|order_count|profit)$"),
     limit: int = Query(50, ge=1, le=200),
     db=Depends(get_db),
+    _user: User = Depends(get_current_user),
 ):
     """快捷查询：最近 N 个月的航线货量分析。"""
     end_date = date.today()
@@ -142,6 +150,7 @@ def profit_quick(
     months: int = Query(3, ge=1, le=24),
     dimension: str = Query("customer", pattern=r"^(customer|route|order|monthly)$"),
     db=Depends(get_db),
+    _user: User = Depends(get_current_user),
 ):
     """快捷查询：最近 N 个月的利润分析。"""
     end_date = date.today()
@@ -153,6 +162,7 @@ def profit_quick(
 def monthly_summary_quick(
     months: int = Query(12, ge=1, le=60),
     db=Depends(get_db),
+    _user: User = Depends(get_current_user),
 ):
     """快捷查询：最近 N 个月的业务汇总。"""
     end_date = date.today()
