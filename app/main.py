@@ -36,9 +36,12 @@ app.add_middleware(AuditMiddleware)
 
 @app.on_event("startup")
 def on_startup():
-    """初始化数据库。"""
-    init_db()
-    print("[FreightFlow] Database initialized")
+    """Initialize database (dev only — production uses Alembic)."""
+    if settings.DEBUG:
+        init_db()
+        print("[FreightFlow] Database initialized (dev mode)")
+    else:
+        print("[FreightFlow] Production mode — use Alembic for migrations")
 
 
 # Register routers (v1 API)
