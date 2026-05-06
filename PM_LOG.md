@@ -77,7 +77,8 @@
 - [已完成] B-9: 多租户隔离测试 ✅ 6/6 pass (commit a28c5b4)
 - [已完成] B-7: 租户管理前端 ✅ TenantList.vue + API + 路由 + 菜单 (commit c82693b)
 - [已完成] 注册流程改造 ✅ SelfRegister schema + /auth/self-register + 5测试 (commit 09fe867)
-- [测试] 122/122 pass, zero failures!
+- [已完成] 测试补全 ✅ RBAC矩阵(26) + 订单生命周期(10) (commit 46dc55d)
+- [测试] 158/158 pass, zero failures! (从57增长到158)
 
 ### 2026-05-06 (第三次推进)
 - [B 模块审查] 小朱已完成 B-1/B-2/B-3/B-8 + conftest 更新
