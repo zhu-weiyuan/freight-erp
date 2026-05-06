@@ -6,7 +6,7 @@ from fastapi import APIRouter, Depends, Header, HTTPException, status
 from sqlalchemy.orm import Session
 
 from ...database import get_db
-from ...models.user import User
+from ...models.user import User, UserRole
 from ...core.security import (
     verify_password,
     get_password_hash,
@@ -15,7 +15,7 @@ from ...core.security import (
     get_current_user as _get_current_user,
 )
 from ...schemas.user import (
-    Token, LoginRequest, UserCreate, UserResponse, UserUpdate, ChangePasswordRequest,
+    Token, LoginRequest, UserCreate, UserResponse, UserUpdate, ChangePasswordRequest, SelfRegister,
 )
 
 router = APIRouter()
@@ -112,3 +112,55 @@ def change_password(
     current_user.hashed_password = get_password_hash(form.new_password)
     db.commit()
     return {"message": "密码修改成功"}
+
+
+@router.post("/self-register", response_model=UserResponse, status_code=201)
+def self_register(data: SelfRegister, db: Session = Depends(get_db)):
+    """用户自助注册 — 自动创建租户，注册者成为租户管理员。
+
+    SaaS 模式：每个新用户自动创建一个新租户。
+    """
+    import re
+
+    # Check uniqueness
+    if db.query(User).filter(User.username == data.username).first():
+        raise HTTPException(status_code=400, detail="用户名已存在")
+    if db.query(User).filter(User.email == data.email).first():
+        raise HTTPException(status_code=400, detail="邮箱已被注册")
+
+    # 1. Create tenant
+    from ...models.tenant import Tenant, TenantPlan, TenantStatus
+    slug = re.sub(r'[^a-zA-Z0-9\u4e00-\u9fff]+', '-', data.company_name.lower())[:50]
+    # Ensure unique slug
+    from ...models.tenant import Tenant as TenantModel
+    existing = db.query(TenantModel).filter(TenantModel.slug == slug).first()
+    if existing:
+        slug = f"{slug}-{int(datetime.utcnow().timestamp())}"
+
+    tenant = Tenant(
+        name=data.company_name,
+        slug=slug,
+        status=TenantStatus.ACTIVE,
+        plan=TenantPlan.FREE,
+        max_users=5,
+        max_orders_per_month=100,
+        contact_name=data.full_name,
+        contact_email=data.email,
+    )
+    db.add(tenant)
+    db.flush()
+
+    # 2. Create user with tenant
+    user = User(
+        username=data.username,
+        email=data.email,
+        hashed_password=get_password_hash(data.password),
+        full_name=data.full_name,
+        role=UserRole.VIEWER,
+        tenant_id=tenant.id,
+        is_tenant_admin=True,
+    )
+    db.add(user)
+    db.commit()
+    db.refresh(user)
+    return user

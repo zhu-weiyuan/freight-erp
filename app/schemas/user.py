@@ -50,6 +50,15 @@ class LoginRequest(BaseModel):
     password: str
 
 
+class SelfRegister(BaseModel):
+    """用户自助注册 — 自动创建租户。"""
+    username: str = Field(..., min_length=2, max_length=50)
+    email: EmailStr
+    password: str = Field(..., min_length=6)
+    full_name: Optional[str] = None
+    company_name: str = Field(..., min_length=1, max_length=100)
+
+
 class ChangePasswordRequest(BaseModel):
     old_password: str
     new_password: str = Field(..., min_length=6)

@@ -98,13 +98,15 @@ def test_inject_tenant_on_create(db_session: Session):
 
 def test_tenant_user_assignment(db_session: Session):
     """用户关联到租户。"""
-    tenant = Tenant(name="测试租户", slug="test-user", status=TenantStatus.ACTIVE, plan=TenantPlan.PRO)
+    import time
+    ts = int(time.time() * 1000)
+    tenant = Tenant(name=f"测试租户{ts}", slug=f"test-user-{ts}", status=TenantStatus.ACTIVE, plan=TenantPlan.PRO)
     db_session.add(tenant)
     db_session.flush()
 
     user = User(
-        username="tenant_test_user",
-        email="tenant@test.com",
+        username=f"tenant_test_{ts}",
+        email=f"tenant{ts}@test.com",
         hashed_password=get_password_hash("pass"),
         role=UserRole.ADMIN,
         tenant_id=tenant.id,
