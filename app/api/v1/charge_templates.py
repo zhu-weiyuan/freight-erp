@@ -5,6 +5,7 @@ from fastapi import APIRouter, Depends, Query, HTTPException, status
 
 from ...database import get_db
 from ...core.security import get_current_user
+from ...core.tenant import tenant_aware_query, inject_tenant_on_create
 from ...models.user import User
 from ...models.charge_template import ChargeTemplate
 from ...schemas.charge_template import (

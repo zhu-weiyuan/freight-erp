@@ -1,6 +1,6 @@
 """用户与角色模型。"""
 from datetime import datetime
-from sqlalchemy import Column, Integer, String, Boolean, DateTime, Enum as SAEnum
+from sqlalchemy import Column, Integer, String, Boolean, DateTime, Enum as SAEnum, ForeignKey
 from sqlalchemy.orm import relationship
 
 from ..database import Base
@@ -35,5 +35,12 @@ class User(Base):
     phone = Column(String(50))
     mobile = Column(String(50))
     
+    # Tenant
+    tenant_id = Column(Integer, ForeignKey("tenants.id"), nullable=True, index=True)
+    is_tenant_admin = Column(Boolean, default=False)
+
     created_at = Column(DateTime, default=datetime.utcnow)
     last_login = Column(DateTime)
+
+    # Relationships
+    tenant = relationship("Tenant", back_populates="users")

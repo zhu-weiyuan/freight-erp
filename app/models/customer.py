@@ -28,6 +28,10 @@ class Customer(Base):
     balance = Column(Integer, default=0)                              # 当前余额（应收-应付）
     status = Column(String(20), default="active")                     # active/inactive/blacklisted
     notes = Column(Text)                                              # 备注
+    
+    # Tenant
+    tenant_id = Column(Integer, ForeignKey("tenants.id"), nullable=True, index=True)
+    
     created_at = Column(DateTime, default=datetime.utcnow)
     updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
 
@@ -44,6 +48,7 @@ class CustomerContact(Base):
 
     id = Column(Integer, primary_key=True, index=True)
     customer_id = Column(Integer, ForeignKey("customers.id"), nullable=False)
+    tenant_id = Column(Integer, ForeignKey("tenants.id"), nullable=True, index=True)
     name = Column(String(100), nullable=False)                       # 联系人姓名
     title = Column(String(100))                                      # 职位
     email = Column(String(200))                                      # 邮箱
@@ -71,6 +76,7 @@ class FollowUpRecord(Base):
 
     id = Column(Integer, primary_key=True, index=True)
     customer_id = Column(Integer, ForeignKey("customers.id"), nullable=False)
+    tenant_id = Column(Integer, ForeignKey("tenants.id"), nullable=True, index=True)
     follow_up_type = Column(SAEnum(FollowUpType), default=FollowUpType.CALL)
     content = Column(Text, nullable=False)                           # 跟进内容
     next_follow_up_date = Column(DateTime)                           # 下次跟进时间

@@ -9,6 +9,7 @@ from sqlalchemy.orm import Session
 from ...database import get_db
 from ...core.security import get_current_user
 from ...core.permissions import require_permission
+from ...core.tenant import tenant_aware_query, inject_tenant_on_create
 from ...models.user import User
 from ...models.shipment import Shipment, VesselSchedule
 from ...schemas.shipment import (
@@ -37,7 +38,7 @@ def list_schedules(
     _user: User = Depends(require_permission("shipments:read")),
 ):
     """船期列表。"""
-    q = db.query(VesselSchedule)
+    q = tenant_aware_query(db, VesselSchedule)
     if carrier:
         q = q.filter(VesselSchedule.carrier.ilike(f"%{carrier}%"))
     if status:
@@ -51,6 +52,7 @@ def list_schedules(
 def create_schedule(data: VesselScheduleCreate, db: Session = Depends(get_db), _user: User = Depends(require_permission("shipments:update"))):
     """添加船期。"""
     schedule = VesselSchedule(**data.model_dump())
+    inject_tenant_on_create(schedule)
     db.add(schedule)
     db.commit()
     db.refresh(schedule)
@@ -60,7 +62,7 @@ def create_schedule(data: VesselScheduleCreate, db: Session = Depends(get_db), _
 @router.put("/schedules/{schedule_id}", response_model=VesselScheduleResponse)
 def update_schedule(schedule_id: int, data: VesselScheduleUpdate, db: Session = Depends(get_db), _user: User = Depends(require_permission("shipments:update"))):
     """更新船期。"""
-    schedule = db.query(VesselSchedule).filter(VesselSchedule.id == schedule_id).first()
+    schedule = tenant_aware_query(db, VesselSchedule).filter(VesselSchedule.id == schedule_id).first()
     if not schedule:
         raise HTTPException(status_code=404, detail="船期不存在")
     for field, value in data.model_dump(exclude_unset=True).items():
@@ -82,7 +84,7 @@ def list_shipments(
     _user: User = Depends(require_permission("shipments:read")),
 ):
     """货运跟踪列表。"""
-    q = db.query(Shipment)
+    q = tenant_aware_query(db, Shipment)
     if order_id:
         q = q.filter(Shipment.order_id == order_id)
     if status:
@@ -97,6 +99,7 @@ def create_shipment(data: ShipmentCreate, db: Session = Depends(get_db), _user: 
     """创建货运跟踪。"""
     shipment_no = _generate_shipment_no()
     shipment = Shipment(shipment_no=shipment_no, **data.model_dump())
+    inject_tenant_on_create(shipment)
     db.add(shipment)
     db.commit()
     db.refresh(shipment)
@@ -106,7 +109,7 @@ def create_shipment(data: ShipmentCreate, db: Session = Depends(get_db), _user: 
 @router.put("/{shipment_id}", response_model=ShipmentResponse)
 def update_shipment(shipment_id: int, data: ShipmentUpdate, db: Session = Depends(get_db), _user: User = Depends(require_permission("shipments:update"))):
     """更新货运跟踪。"""
-    shipment = db.query(Shipment).filter(Shipment.id == shipment_id).first()
+    shipment = tenant_aware_query(db, Shipment).filter(Shipment.id == shipment_id).first()
     if not shipment:
         raise HTTPException(status_code=404, detail="货运记录不存在")
     for field, value in data.model_dump(exclude_unset=True).items():
@@ -119,7 +122,7 @@ def update_shipment(shipment_id: int, data: ShipmentUpdate, db: Session = Depend
 @router.get("/{shipment_id}", response_model=ShipmentResponse)
 def get_shipment(shipment_id: int, db: Session = Depends(get_db), _user: User = Depends(require_permission("shipments:read"))):
     """获取货运跟踪详情。"""
-    shipment = db.query(Shipment).filter(Shipment.id == shipment_id).first()
+    shipment = tenant_aware_query(db, Shipment).filter(Shipment.id == shipment_id).first()
     if not shipment:
         raise HTTPException(status_code=404, detail="货运记录不存在")
     return shipment

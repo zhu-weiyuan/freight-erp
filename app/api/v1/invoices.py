@@ -15,6 +15,7 @@ from ...schemas.invoice import (
 )
 from ...core.security import get_current_user
 from ...core.permissions import require_permission
+from ...core.tenant import tenant_aware_query, inject_tenant_on_create
 from ...models.user import User
 
 router = APIRouter()
@@ -39,7 +40,7 @@ def list_invoices(
     _user: User = Depends(require_permission("invoices:read")),
 ):
     """发票列表（分页 + 筛选）。"""
-    q = db.query(Invoice)
+    q = tenant_aware_query(db, Invoice)
     if invoice_type:
         q = q.filter(Invoice.invoice_type == invoice_type)
     if status:
@@ -79,6 +80,7 @@ def create_invoice(
         "invoice_date": date.today(),
     })
     invoice = Invoice(**invoice_data)
+    inject_tenant_on_create(invoice)
     db.add(invoice)
     db.flush()
     for line_in in data.lines:
@@ -95,7 +97,7 @@ def create_invoice(
 @router.get("/{invoice_id}", response_model=InvoiceResponse)
 def get_invoice(invoice_id: int, db: Session = Depends(get_db), _user: User = Depends(require_permission("invoices:read"))):
     """获取发票详情。"""
-    invoice = db.query(Invoice).filter(Invoice.id == invoice_id).first()
+    invoice = tenant_aware_query(db, Invoice).filter(Invoice.id == invoice_id).first()
     if not invoice:
         raise HTTPException(status_code=404, detail="发票不存在")
     return invoice
@@ -104,7 +106,7 @@ def get_invoice(invoice_id: int, db: Session = Depends(get_db), _user: User = De
 @router.put("/{invoice_id}", response_model=InvoiceResponse)
 def update_invoice(invoice_id: int, data: InvoiceUpdate, db: Session = Depends(get_db), _user: User = Depends(require_permission("invoices:update"))):
     """更新发票。"""
-    invoice = db.query(Invoice).filter(Invoice.id == invoice_id).first()
+    invoice = tenant_aware_query(db, Invoice).filter(Invoice.id == invoice_id).first()
     if not invoice:
         raise HTTPException(status_code=404, detail="发票不存在")
     for field, value in data.model_dump(exclude_unset=True).items():
@@ -122,7 +124,7 @@ def record_payment(
     _user: User = Depends(require_permission("invoices:update")),
 ):
     """记录付款。"""
-    invoice = db.query(Invoice).filter(Invoice.id == invoice_id).first()
+    invoice = tenant_aware_query(db, Invoice).filter(Invoice.id == invoice_id).first()
     if not invoice:
         raise HTTPException(status_code=404, detail="发票不存在")
     invoice.paid_amount = (invoice.paid_amount or 0) + payment.amount
@@ -138,7 +140,7 @@ def record_payment(
 @router.post("/{invoice_id}/issue", response_model=InvoiceResponse)
 def issue_invoice(invoice_id: int, db: Session = Depends(get_db), _user: User = Depends(require_permission("invoices:create"))):
     """开具发票（状态从 draft → issued）。"""
-    invoice = db.query(Invoice).filter(Invoice.id == invoice_id).first()
+    invoice = tenant_aware_query(db, Invoice).filter(Invoice.id == invoice_id).first()
     if not invoice:
         raise HTTPException(status_code=404, detail="发票不存在")
     if invoice.status != "draft":

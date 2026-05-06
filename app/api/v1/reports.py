@@ -2,10 +2,14 @@
 from datetime import date, timedelta
 from typing import Optional
 
-from fastapi import APIRouter, Depends, Query
+from urllib.parse import quote
+
+from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi.responses import Response
 
 from ...database import get_db
 from ...core.security import get_current_user
+from ...core.tenant import get_current_tenant_id, is_super_admin
 from ...models.user import User
 from ...services.report_service import (
     generate_customer_revenue_report,
@@ -13,6 +17,7 @@ from ...services.report_service import (
     generate_profit_report,
     generate_monthly_summary,
     save_report_snapshot,
+    export_report_to_excel,
 )
 from ...schemas.report import (
     CustomerReportRequest,
@@ -168,3 +173,83 @@ def monthly_summary_quick(
     end_date = date.today()
     start_date = end_date - timedelta(days=months * 30)
     return generate_monthly_summary(db, start_date, end_date)
+
+
+# ─── Excel 导出 ──────────────────────────────────────────────
+
+_REPORT_TYPE_NAMES_CN = {
+    "customer_revenue": "客户收入分析",
+    "route_volume": "航线货量分析",
+    "profit_analysis": "利润分析",
+    "monthly_summary": "月度业务汇总",
+}
+
+@router.get("/export/{report_type}")
+def export_report(
+    report_type: str,
+    start_date: Optional[str] = Query(None, description="起始日期 (YYYY-MM-DD)"),
+    end_date: Optional[str] = Query(None, description="截止日期 (YYYY-MM-DD)"),
+    # customer_revenue 参数
+    min_order_count: int = Query(0, ge=0, description="最少订单数过滤（客户收入报表）"),
+    sort_by: str = Query("revenue", description="排序字段"),
+    limit: int = Query(200, ge=1, le=500, description="返回条数上限"),
+    # route_volume 参数
+    transport_mode: Optional[str] = Query(None, description="运输方式过滤（航线货量报表）"),
+    # profit_analysis 参数
+    dimension: str = Query("customer", description="分析维度（利润分析报表）"),
+    currency: Optional[str] = Query(None, description="币种过滤（利润分析报表）"),
+    db=Depends(get_db),
+    _user: User = Depends(get_current_user),
+):
+    """
+    导出报表为 Excel 文件。
+    
+    支持的报表类型：
+    - customer_revenue: 客户收入分析
+    - route_volume: 航线货量分析
+    - profit_analysis: 利润分析
+    - monthly_summary: 月度业务汇总
+    
+    返回 .xlsx 文件，可直接下载。
+    """
+    # 解析日期
+    sd = None
+    ed = None
+    if start_date:
+        sd = date.fromisoformat(start_date)
+    if end_date:
+        ed = date.fromisoformat(end_date)
+
+    # 生成 Excel
+    try:
+        excel_bytes = export_report_to_excel(
+            report_type=report_type,
+            db=db,
+            start_date=sd,
+            end_date=ed,
+            min_order_count=min_order_count,
+            sort_by=sort_by,
+            limit=limit,
+            transport_mode=transport_mode,
+            dimension=dimension,
+            currency=currency,
+        )
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+
+    # 构建文件名（ASCII-safe 用于 HTTP header，中文名用 RFC 5987 UTF-8 编码）
+    cn_name = _REPORT_TYPE_NAMES_CN.get(report_type, report_type)
+    today_str = date.today().strftime("%Y%m%d")
+    ascii_filename = f"{report_type}_{today_str}.xlsx"
+    utf8_filename = quote(f"{cn_name}_{today_str}.xlsx")
+
+    return Response(
+        content=excel_bytes.getvalue(),
+        media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        headers={
+            "Content-Disposition": (
+                f'attachment; filename="{ascii_filename}"'
+                f"; filename*=UTF-8''{utf8_filename}"
+            ),
+        },
+    )

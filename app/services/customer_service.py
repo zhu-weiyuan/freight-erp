@@ -1,6 +1,7 @@
 """客户管理业务逻辑。"""
 from sqlalchemy.orm import Session
 from ..models.customer import Customer, CustomerContact, FollowUpRecord
+from ..core.tenant import tenant_aware_query, inject_tenant_on_create
 
 
 class CustomerService:
@@ -8,12 +9,12 @@ class CustomerService:
         self.db = db
 
     def get_customer(self, customer_id: int) -> Customer | None:
-        return self.db.query(Customer).filter(Customer.id == customer_id).first()
+        return tenant_aware_query(self.db, Customer).filter(Customer.id == customer_id).first()
 
     def search_customers(
         self, keyword: str = "", page: int = 1, page_size: int = 50
     ) -> tuple[list[Customer], int]:
-        q = self.db.query(Customer).filter(Customer.status != "deleted")
+        q = tenant_aware_query(self.db, Customer).filter(Customer.status != "deleted")
         if keyword:
             q = q.filter(Customer.name.ilike(f"%{keyword}%"))
         total = q.count()
@@ -22,10 +23,12 @@ class CustomerService:
 
     def create_customer(self, data: dict, contacts: list[dict] = None) -> Customer:
         customer = Customer(**{k: v for k, v in data.items() if k != "contacts"})
+        inject_tenant_on_create(customer)
         self.db.add(customer)
         self.db.flush()
         for c_data in (contacts or []):
             contact = CustomerContact(customer_id=customer.id, **c_data)
+            inject_tenant_on_create(contact)
             self.db.add(contact)
         self.db.commit()
         self.db.refresh(customer)

@@ -4,6 +4,7 @@ from typing import List, Optional
 from sqlalchemy.orm import Session
 
 from ..models.charge_template import ChargeTemplate, ChargeCategory, ChargeUnit
+from ..core.tenant import tenant_aware_query, inject_tenant_on_create
 
 
 class ChargeTemplateService:
@@ -22,7 +23,7 @@ class ChargeTemplateService:
         keyword: Optional[str] = None,
     ) -> dict:
         """查询费用模板列表。"""
-        query = self.db.query(ChargeTemplate).filter(ChargeTemplate.is_active == is_active)
+        query = tenant_aware_query(self.db, ChargeTemplate).filter(ChargeTemplate.is_active == is_active)
 
         if category:
             query = query.filter(ChargeTemplate.category == category)
@@ -44,11 +45,12 @@ class ChargeTemplateService:
 
     def get_template(self, template_id: int) -> Optional[ChargeTemplate]:
         """获取单个模板。"""
-        return self.db.query(ChargeTemplate).filter(ChargeTemplate.id == template_id).first()
+        return tenant_aware_query(self.db, ChargeTemplate).filter(ChargeTemplate.id == template_id).first()
 
     def create_template(self, data: dict) -> ChargeTemplate:
         """创建费用模板。"""
         template = ChargeTemplate(**data)
+        inject_tenant_on_create(template)
         self.db.add(template)
         self.db.commit()
         self.db.refresh(template)
@@ -81,7 +83,7 @@ class ChargeTemplateService:
         Returns list of invoice line dicts ready to insert.
         """
         templates = (
-            self.db.query(ChargeTemplate)
+            tenant_aware_query(self.db, ChargeTemplate)
             .filter(
                 ChargeTemplate.id.in_(template_ids),
                 ChargeTemplate.is_active == True,

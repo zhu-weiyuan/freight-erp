@@ -1,8 +1,11 @@
 """数据分析报表服务层。"""
+import io
 import json
 from datetime import date, datetime
 from typing import List, Optional
 
+from openpyxl import Workbook
+from openpyxl.styles import Font, Alignment, PatternFill, Border, Side
 from sqlalchemy import func
 from sqlalchemy.orm import Session
 
@@ -614,3 +617,280 @@ def save_report_snapshot(
     db.commit()
     db.refresh(report)
     return report.id
+
+
+# ─── Excel 导出 ─────────────────────────────────────────────
+
+# 样式常量
+_HEADER_FONT = Font(name="Microsoft YaHei", bold=True, size=11, color="FFFFFF")
+_HEADER_FILL = PatternFill(start_color="4472C4", end_color="4472C4", fill_type="solid")
+_HEADER_ALIGN = Alignment(horizontal="center", vertical="center")
+_SUMMARY_FONT = Font(name="Microsoft YaHei", bold=True, size=11)
+_SUMMARY_FILL = PatternFill(start_color="D9E2F3", end_color="D9E2F3", fill_type="solid")
+_THIN_BORDER = Border(
+    left=Side(style="thin"),
+    right=Side(style="thin"),
+    top=Side(style="thin"),
+    bottom=Side(style="thin"),
+)
+_TITLE_FONT = Font(name="Microsoft YaHei", bold=True, size=14)
+
+# 每种报表类型的列定义：(key, 中文标题, 宽度)
+_REPORT_COLUMNS = {
+    "customer_revenue": [
+        ("customer_id", "客户ID", 10),
+        ("customer_name", "客户名称", 25),
+        ("order_count", "订单数", 10),
+        ("total_receivable", "应收总额(USD)", 18),
+        ("total_paid", "已收金额", 18),
+        ("total_payable", "应付总额(USD)", 18),
+        ("profit", "利润", 18),
+        ("avg_order_value", "平均订单价值", 18),
+    ],
+    "route_volume": [
+        ("port_of_loading", "装货港", 15),
+        ("port_of_discharge", "卸货港", 15),
+        ("transport_mode", "运输方式", 12),
+        ("order_count", "订单数", 10),
+        ("total_containers", "集装箱数", 12),
+        ("total_weight", "总重量(kg)", 15),
+        ("total_volume", "总体积(CBM)", 15),
+        ("total_revenue", "总收入", 18),
+        ("avg_transit_days", "平均航程(天)", 15),
+    ],
+    "profit_analysis": [
+        ("dimension_key", "维度标识", 20),
+        ("dimension_label", "显示名称", 30),
+        ("receivable", "应收", 18),
+        ("payable", "应付", 18),
+        ("gross_profit", "毛利", 18),
+        ("margin_pct", "利润率(%)", 15),
+        ("order_count", "订单数", 10),
+    ],
+    "monthly_summary": [
+        ("month", "月份", 12),
+        ("order_count", "订单数", 10),
+        ("receivable", "应收", 18),
+        ("payable", "应付", 18),
+        ("profit", "利润", 18),
+        ("margin_pct", "利润率(%)", 15),
+    ],
+}
+
+# 报表中文名称
+_REPORT_NAMES = {
+    "customer_revenue": "客户收入分析",
+    "route_volume": "航线货量分析",
+    "profit_analysis": "利润分析",
+    "monthly_summary": "月度业务汇总",
+}
+
+
+def _format_value(val, key: str):
+    """格式化单元格值。"""
+    if val is None:
+        return ""
+    # 百分比字段
+    if key.endswith("pct") or key == "margin_pct":
+        return f"{val:.2f}%"
+    # 金额/重量/体积 — 保留2位小数
+    if isinstance(val, float):
+        return f"{val:.2f}"
+    return val
+
+
+def _build_excel(report_type: str, data: dict) -> io.BytesIO:
+    """
+    将报表数据构建为 Excel 文件。
+    
+    返回 BytesIO 对象，包含 .xlsx 内容。
+    """
+    columns = _REPORT_COLUMNS.get(report_type)
+    if not columns:
+        raise ValueError(f"不支持的报表类型: {report_type}")
+
+    report_name = _REPORT_NAMES.get(report_type, report_type)
+    items = data.get("items", [])
+    large_dataset = len(items) > 10000
+
+    # 汇总信息构建（两种模式共用）
+    summary_keys = [k for k in data.keys() if k not in ("items", "start_date", "end_date", "dimension")]
+    summary_labels = {
+        "total_customers": "客户总数",
+        "total_routes": "航线总数",
+        "total_orders": "订单总数",
+        "total_receivable": "应收总额",
+        "total_payable": "应付总额",
+        "total_profit": "利润总计",
+        "avg_margin_pct": "平均利润率",
+    }
+    summary_parts = []
+    for sk in summary_keys:
+        label = summary_labels.get(sk, sk)
+        val = data[sk]
+        if isinstance(val, float):
+            summary_parts.append(f"{label}: {val:.2f}")
+        else:
+            summary_parts.append(f"{label}: {val}")
+
+    from openpyxl.utils import get_column_letter
+
+    if large_dataset:
+        # ── write_only 模式：大数据量优化 ──
+        wb = Workbook(write_only=True)
+        ws = wb.create_sheet()
+
+        # 标题行
+        ws.append([report_name] + [None] * (len(columns) - 1))
+        # 汇总信息行
+        if summary_parts:
+            ws.append([", ".join(summary_parts)] + [None] * (len(columns) - 1))
+        else:
+            ws.append([f"统计期间: {data.get('start_date', '')} ~ {data.get('end_date', '')}"] + [None] * (len(columns) - 1))
+        # 列头
+        header_row = [col[1] for col in columns]
+        ws.append(header_row)
+
+        # 数据行
+        for item in items:
+            row = []
+            for key, _label, _width in columns:
+                val = item.get(key)
+                row.append(_format_value(val, key))
+            ws.append(row)
+
+    else:
+        # ── 普通模式：支持样式、合并单元格、筛选 ──
+        wb = Workbook()
+        ws = wb.active
+        ws.title = report_name
+
+        # 标题
+        ws.append([report_name, f"统计期间: {data.get('start_date', '')} ~ {data.get('end_date', '')}"])
+        ws.merge_cells(start_row=1, start_column=1, end_row=1, end_column=len(columns))
+        for cell in ws[1]:
+            cell.font = _TITLE_FONT
+            cell.alignment = Alignment(horizontal="left", vertical="center")
+
+        # 空行
+        ws.append([None] * len(columns))
+
+        # 汇总信息
+        header_row_num = 3  # 列头默认在第3行（无汇总信息时）
+        if summary_parts:
+            ws.append([", ".join(summary_parts)] + [None] * (len(columns) - 1))
+            for cell in ws[3]:
+                cell.font = _SUMMARY_FONT
+                cell.fill = _SUMMARY_FILL
+            # 空行
+            ws.append([None] * len(columns))
+            header_row_num = 5  # 有汇总信息时列头在第5行
+
+        # 列头
+        header_row = [col[1] for col in columns]
+        ws.append(header_row)
+        for cell in ws[header_row_num]:
+            cell.font = _HEADER_FONT
+            cell.fill = _HEADER_FILL
+            cell.alignment = _HEADER_ALIGN
+            cell.border = _THIN_BORDER
+
+        # 数据行
+        for item in items:
+            row = []
+            for key, _label, _width in columns:
+                val = item.get(key)
+                row.append(_format_value(val, key))
+            ws.append(row)
+
+        # 列宽
+        for col_idx, (_key, _label, width) in enumerate(columns, 1):
+            ws.column_dimensions[get_column_letter(col_idx)].width = width
+
+        # 数据行边框 + 居中对齐（从列头行开始到最后一行）
+        for row in ws.iter_rows(min_row=header_row_num, max_row=ws.max_row,
+                                 min_col=1, max_col=len(columns)):
+            for cell in row:
+                cell.border = _THIN_BORDER
+                cell.alignment = Alignment(horizontal="center", vertical="center")
+
+        # 冻结列头（冻结在列头之上）
+        ws.freeze_panes = f"A{header_row_num + 1}"
+
+        # 自动筛选
+        last_col = get_column_letter(len(columns))
+        ws.auto_filter.ref = f"A{header_row_num}:{last_col}{ws.max_row}"
+
+    # 写入内存
+    output = io.BytesIO()
+    wb.save(output)
+    output.seek(0)
+    return output
+
+
+def export_report_to_excel(
+    report_type: str,
+    db: Session,
+    start_date: Optional[date] = None,
+    end_date: Optional[date] = None,
+    **kwargs,
+) -> io.BytesIO:
+    """
+    统一报表导出入口。
+    
+    根据 report_type 调用对应服务函数获取数据，再生成 Excel。
+    
+    Args:
+        report_type: 报表类型 (customer_revenue | route_volume | profit_analysis | monthly_summary)
+        db: 数据库会话
+        start_date: 起始日期（默认最近3个月）
+        end_date: 截止日期（默认今天）
+        **kwargs: 传递给对应服务函数的额外参数
+    
+    Returns:
+        io.BytesIO: Excel 文件内容
+    """
+    from datetime import timedelta
+    
+    if end_date is None:
+        end_date = date.today()
+    if start_date is None:
+        start_date = end_date - timedelta(days=90)
+
+    # 根据类型调用对应服务函数
+    if report_type == "customer_revenue":
+        data = generate_customer_revenue_report(
+            db,
+            start_date=start_date,
+            end_date=end_date,
+            min_order_count=kwargs.get("min_order_count", 0),
+            sort_by=kwargs.get("sort_by", "revenue"),
+            limit=kwargs.get("limit", 200),
+        )
+    elif report_type == "route_volume":
+        data = generate_route_volume_report(
+            db,
+            start_date=start_date,
+            end_date=end_date,
+            transport_mode=kwargs.get("transport_mode"),
+            sort_by=kwargs.get("sort_by", "volume"),
+            limit=kwargs.get("limit", 200),
+        )
+    elif report_type == "profit_analysis":
+        data = generate_profit_report(
+            db,
+            start_date=start_date,
+            end_date=end_date,
+            dimension=kwargs.get("dimension", "customer"),
+            currency=kwargs.get("currency"),
+        )
+    elif report_type == "monthly_summary":
+        data = generate_monthly_summary(
+            db,
+            start_date=start_date,
+            end_date=end_date,
+        )
+    else:
+        raise ValueError(f"不支持的报表类型: {report_type}。支持: customer_revenue, route_volume, profit_analysis, monthly_summary")
+
+    return _build_excel(report_type, data)

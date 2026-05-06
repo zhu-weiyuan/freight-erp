@@ -32,6 +32,7 @@ class Report(Base):
     
     # 元信息
     generated_by = Column(Integer, ForeignKey("users.id"))
+    tenant_id = Column(Integer, ForeignKey("tenants.id"), nullable=True, index=True)
     generated_at = Column(DateTime, default=datetime.utcnow)
 
     notes = Column(Text)

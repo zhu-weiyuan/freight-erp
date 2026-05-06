@@ -12,6 +12,7 @@ from ...schemas.order import (
 )
 from ...core.security import get_current_user
 from ...core.permissions import require_permission
+from ...core.tenant import tenant_aware_query, inject_tenant_on_create
 from ...models.user import User
 from ...core.notifications import notify_order_status_changed
 from ...services.order_service import OrderService
@@ -30,7 +31,7 @@ def list_orders(
     _user: User = Depends(require_permission("orders:read")),
 ):
     """订单列表（分页 + 筛选）。"""
-    q = db.query(Order)
+    q = tenant_aware_query(db, Order)
     if status:
         q = q.filter(Order.status == status)
     if transport_mode:
@@ -71,7 +72,7 @@ async def create_order(
 @router.get("/{order_id}", response_model=OrderResponse)
 def get_order(order_id: int, db: Session = Depends(get_db), _user: User = Depends(require_permission("orders:read"))):
     """获取订单详情。"""
-    order = db.query(Order).filter(Order.id == order_id).first()
+    order = tenant_aware_query(db, Order).filter(Order.id == order_id).first()
     if not order:
         raise HTTPException(status_code=404, detail="订单不存在")
     return order
@@ -80,7 +81,7 @@ def get_order(order_id: int, db: Session = Depends(get_db), _user: User = Depend
 @router.put("/{order_id}", response_model=OrderResponse)
 def update_order(order_id: int, data: OrderUpdate, db: Session = Depends(get_db), _user: User = Depends(require_permission("orders:update"))):
     """更新订单。"""
-    order = db.query(Order).filter(Order.id == order_id).first()
+    order = tenant_aware_query(db, Order).filter(Order.id == order_id).first()
     if not order:
         raise HTTPException(status_code=404, detail="订单不存在")
     for field, value in data.model_dump(exclude_unset=True).items():
@@ -113,7 +114,7 @@ async def update_order_status(
     service = OrderService(db)
     try:
         # Capture old status before transition
-        old_order = db.query(Order).filter(Order.id == order_id).first()
+        old_order = tenant_aware_query(db, Order).filter(Order.id == order_id).first()
         old_status_str = old_order.status.value if old_order else "unknown"
 
         order = service.transition_status(order_id, new_status, operator_id=current_user.id)

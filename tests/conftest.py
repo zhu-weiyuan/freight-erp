@@ -16,8 +16,9 @@ from app.database import engine, SessionLocal, Base
 
 # Import all models to register with Base.metadata
 from app.models import (  # noqa: F401
-    user, customer, order, shipment, invoice,
+    tenant, user, customer, order, shipment, invoice,
     document, audit, report, charge_template,
+    exchange_rate, credit_limit,
 )
 
 # Create tables IMMEDIATELY at module import time (before any test runs)
@@ -40,7 +41,27 @@ def db_session():
 
 
 @pytest.fixture
-def admin_user(db_session):
+def default_tenant(db_session):
+    """Create or get the default tenant for tests."""
+    from app.models.tenant import Tenant, TenantPlan, TenantStatus
+    t = db_session.query(Tenant).filter(Tenant.slug == "default").first()
+    if not t:
+        t = Tenant(
+            name="默认租户",
+            slug="default",
+            status=TenantStatus.ACTIVE,
+            plan=TenantPlan.ENTERPRISE,
+            max_users=None,
+            max_orders_per_month=None,
+        )
+        db_session.add(t)
+        db_session.commit()
+        db_session.refresh(t)
+    return t
+
+
+@pytest.fixture
+def admin_user(db_session, default_tenant):
     """Get or create a super_admin user for tests."""
     from app.models.user import User, UserRole
     from app.core.security import get_password_hash
@@ -55,6 +76,7 @@ def admin_user(db_session):
         hashed_password=get_password_hash("admin123"),
         role=UserRole.SUPER_ADMIN,
         is_active=True,
+        tenant_id=default_tenant.id,
     )
     db_session.add(admin)
     db_session.commit()
@@ -63,7 +85,29 @@ def admin_user(db_session):
 
 
 @pytest.fixture(scope="session")
-def _shared_client():
+def _ensure_default_tenant():
+    """Ensure default tenant exists before session-scoped fixtures run."""
+    db = SessionLocal()
+    from app.models.tenant import Tenant, TenantPlan, TenantStatus
+    t = db.query(Tenant).filter(Tenant.slug == "default").first()
+    if not t:
+        t = Tenant(
+            name="默认租户",
+            slug="default",
+            status=TenantStatus.ACTIVE,
+            plan=TenantPlan.ENTERPRISE,
+            max_users=None,
+            max_orders_per_month=None,
+        )
+        db.add(t)
+        db.commit()
+        db.flush()
+    db.close()
+    return None
+
+
+@pytest.fixture(scope="session")
+def _shared_client(_ensure_default_tenant):
     """Session-scoped TestClient to reuse across tests."""
     with TestClient(app) as c:
         yield c
@@ -79,8 +123,10 @@ def _admin_token(_shared_client):
     """Create admin user and get JWT token once per session."""
     db = SessionLocal()
     from app.models.user import User, UserRole
+    from app.models.tenant import Tenant
     from app.core.security import get_password_hash
 
+    tenant = db.query(Tenant).filter(Tenant.slug == "default").first()
     existing = db.query(User).filter(User.username == "testadmin").first()
     if not existing:
         admin = User(
@@ -89,6 +135,7 @@ def _admin_token(_shared_client):
             hashed_password=get_password_hash("admin123"),
             role=UserRole.SUPER_ADMIN,
             is_active=True,
+            tenant_id=tenant.id if tenant else None,
         )
         db.add(admin)
         db.commit()
@@ -113,8 +160,10 @@ def _viewer_token(_shared_client):
     """Create viewer user and get JWT token once per session."""
     db = SessionLocal()
     from app.models.user import User, UserRole
+    from app.models.tenant import Tenant
     from app.core.security import get_password_hash
 
+    tenant = db.query(Tenant).filter(Tenant.slug == "default").first()
     existing = db.query(User).filter(User.username == "viewer_user").first()
     if not existing:
         viewer = User(
@@ -123,6 +172,7 @@ def _viewer_token(_shared_client):
             hashed_password=get_password_hash("pass123456"),
             role=UserRole.VIEWER,
             is_active=True,
+            tenant_id=tenant.id if tenant else None,
         )
         db.add(viewer)
         db.commit()

@@ -90,6 +90,10 @@ class Document(Base):
     archived_at = Column(DateTime)                    # 归档时间
 
     notes = Column(Text)
+    
+    # Tenant
+    tenant_id = Column(Integer, ForeignKey("tenants.id"), nullable=True, index=True)
+    
     created_at = Column(DateTime, default=datetime.utcnow)
     updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
 

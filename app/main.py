@@ -5,8 +5,8 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from .config import settings
 from .database import init_db
-from .api.v1 import auth, customers, orders, shipments, invoices, documents, dashboard, audit, reports, charge_templates
-from .core.middleware import AuditMiddleware
+from .api.v1 import auth, customers, orders, shipments, invoices, documents, dashboard, audit, reports, charge_templates, exchange_rates, credit_limits
+from .core.middleware import AuditMiddleware, TenantMiddleware
 from .core.websocket import websocket_endpoint
 
 # Configure logging
@@ -30,8 +30,9 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-# Audit middleware
+# Middleware (order matters: last added = first executed)
 app.add_middleware(AuditMiddleware)
+app.add_middleware(TenantMiddleware)
 
 
 @app.on_event("startup")
@@ -55,6 +56,8 @@ app.include_router(documents.router, prefix="/api/v1/documents", tags=["单证�
 app.include_router(audit.router, prefix="/api/v1/audit", tags=["审计日志"])
 app.include_router(reports.router, prefix="/api/v1/reports", tags=["数据分析"])
 app.include_router(charge_templates.router, prefix="/api/v1/charge-templates", tags=["费用模板"])
+app.include_router(exchange_rates.router, prefix="/api/v1/exchange-rates", tags=["汇率管理"])
+app.include_router(credit_limits.router, prefix="/api/v1/credit-limits", tags=["信用额度"])
 
 
 # WebSocket endpoint for real-time notifications
@@ -90,5 +93,7 @@ def root():
             {"name": "审计日志", "path": "/api/v1/audit"},
             {"name": "数据分析", "path": "/api/v1/reports"},
             {"name": "费用模板", "path": "/api/v1/charge-templates"},
+            {"name": "汇率管理", "path": "/api/v1/exchange-rates"},
+            {"name": "信用额度", "path": "/api/v1/credit-limits"},
         ],
     }

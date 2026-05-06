@@ -15,6 +15,7 @@ from ...schemas.document import (
 )
 from ...core.security import get_current_user
 from ...core.permissions import require_permission
+from ...core.tenant import tenant_aware_query, inject_tenant_on_create
 from ...models.user import User
 from ...core.notifications import notify_document_generated
 from ...utils.pdf_generator import generate_document_pdf
@@ -30,7 +31,7 @@ def list_documents(
     _user: User = Depends(require_permission("documents:read")),
 ):
     """列出单证。"""
-    query = db.query(Document)
+    query = tenant_aware_query(db, Document)
     if doc_type:
         query = query.filter(Document.doc_type == doc_type)
     if status_filter:
@@ -41,7 +42,7 @@ def list_documents(
 @router.get("/{doc_id}", response_model=DocumentResponse)
 def get_document(doc_id: int, db: Session = Depends(get_db), _user: User = Depends(require_permission("documents:read"))):
     """获取单证详情。"""
-    doc = db.query(Document).filter(Document.id == doc_id).first()
+    doc = tenant_aware_query(db, Document).filter(Document.id == doc_id).first()
     if not doc:
         raise HTTPException(status_code=404, detail="单证不存在")
     return doc
@@ -66,6 +67,7 @@ def create_document(data: DocumentCreate, db: Session = Depends(get_db), _user=D
     doc_no = f"{prefix}-{timestamp}"
 
     doc = Document(doc_no=doc_no, **data.model_dump())
+    inject_tenant_on_create(doc)
     db.add(doc)
     db.commit()
     db.refresh(doc)
@@ -75,7 +77,7 @@ def create_document(data: DocumentCreate, db: Session = Depends(get_db), _user=D
 @router.put("/{doc_id}", response_model=DocumentResponse)
 def update_document(doc_id: int, data: DocumentUpdate, db: Session = Depends(get_db), _user=Depends(require_permission("documents:update"))):
     """更新单证。"""
-    doc = db.query(Document).filter(Document.id == doc_id).first()
+    doc = tenant_aware_query(db, Document).filter(Document.id == doc_id).first()
     if not doc:
         raise HTTPException(status_code=404, detail="单证不存在")
     for field, value in data.model_dump(exclude_unset=True).items():
@@ -88,7 +90,7 @@ def update_document(doc_id: int, data: DocumentUpdate, db: Session = Depends(get
 @router.delete("/{doc_id}", status_code=status.HTTP_204_NO_CONTENT)
 def delete_document(doc_id: int, db: Session = Depends(get_db), _user=Depends(require_permission("documents:delete"))):
     """删除单证。"""
-    doc = db.query(Document).filter(Document.id == doc_id).first()
+    doc = tenant_aware_query(db, Document).filter(Document.id == doc_id).first()
     if not doc:
         raise HTTPException(status_code=404, detail="单证不存在")
     db.delete(doc)
@@ -134,7 +136,7 @@ async def generate_and_save(
     _user=Depends(require_permission("documents:update"))
 ):
     """生成 PDF 并保存到单证记录。"""
-    doc = db.query(Document).filter(Document.id == doc_id).first()
+    doc = tenant_aware_query(db, Document).filter(Document.id == doc_id).first()
     if not doc:
         raise HTTPException(status_code=404, detail="单证不存在")
 
@@ -165,7 +167,7 @@ async def generate_and_save(
 @router.get("/download/{doc_id}")
 def download_pdf(doc_id: int, db: Session = Depends(get_db), _user: User = Depends(require_permission("documents:read"))):
     """下载单证 PDF。"""
-    doc = db.query(Document).filter(Document.id == doc_id).first()
+    doc = tenant_aware_query(db, Document).filter(Document.id == doc_id).first()
     if not doc:
         raise HTTPException(status_code=404, detail="单证不存在")
     if not doc.pdf_path or not os.path.exists(doc.pdf_path):
@@ -179,7 +181,7 @@ def download_pdf(doc_id: int, db: Session = Depends(get_db), _user: User = Depen
 @router.post("/{doc_id}/confirm", response_model=DocumentResponse)
 def confirm_document(doc_id: int, db: Session = Depends(get_db), _user=Depends(require_permission("documents:update"))):
     """确认单证。"""
-    doc = db.query(Document).filter(Document.id == doc_id).first()
+    doc = tenant_aware_query(db, Document).filter(Document.id == doc_id).first()
     if not doc:
         raise HTTPException(status_code=404, detail="单证不存在")
     if doc.status != DocumentStatus.GENERATED:
@@ -193,7 +195,7 @@ def confirm_document(doc_id: int, db: Session = Depends(get_db), _user=Depends(r
 @router.post("/{doc_id}/archive", response_model=DocumentResponse)
 def archive_document(doc_id: int, db: Session = Depends(get_db), _user=Depends(require_permission("documents:update"))):
     """归档单证。"""
-    doc = db.query(Document).filter(Document.id == doc_id).first()
+    doc = tenant_aware_query(db, Document).filter(Document.id == doc_id).first()
     if not doc:
         raise HTTPException(status_code=404, detail="单证不存在")
     doc.status = DocumentStatus.ARCHIVED

@@ -4,6 +4,7 @@ from datetime import datetime
 from sqlalchemy.orm import Session
 
 from ..models.order import Order, OrderItem, OrderStatus
+from ..core.tenant import tenant_aware_query, inject_tenant_on_create
 
 
 class OrderService:
@@ -21,10 +22,12 @@ class OrderService:
         order_data["order_no"] = order_no
         order_data["sales_person_id"] = sales_person_id
         order = Order(**order_data)
+        inject_tenant_on_create(order)
         self.db.add(order)
         self.db.flush()
         for item_data in items:
             item = OrderItem(order_id=order.id, **item_data)
+            inject_tenant_on_create(item)
             self.db.add(item)
         self.db.commit()
         self.db.refresh(order)
@@ -32,7 +35,7 @@ class OrderService:
 
     def transition_status(self, order_id: int, new_status: OrderStatus, operator_id: int | None = None) -> Order:
         """状态流转，带校验。"""
-        order = self.db.query(Order).filter(Order.id == order_id).first()
+        order = tenant_aware_query(self.db, Order).filter(Order.id == order_id).first()
         if not order:
             raise ValueError(f"订单 {order_id} 不存在")
 
@@ -65,7 +68,7 @@ class OrderService:
         return order
 
     def get_orders_by_status(self, status: OrderStatus, page: int = 1, page_size: int = 50):
-        q = self.db.query(Order).filter(Order.status == status)
+        q = tenant_aware_query(self.db, Order).filter(Order.status == status)
         total = q.count()
         items = q.order_by(Order.created_at.desc()).offset((page - 1) * page_size).limit(page_size).all()
         return items, total

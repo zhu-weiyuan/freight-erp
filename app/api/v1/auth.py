@@ -34,7 +34,12 @@ def login(form_data: LoginRequest, db: Session = Depends(get_db)):
         raise HTTPException(status_code=403, detail="账户已禁用")
     user.last_login = datetime.utcnow()
     db.commit()
-    token = create_access_token({"sub": str(user.id)})
+    token = create_access_token({
+        "sub": str(user.id),
+        "role": user.role.value,
+        "tenant_id": user.tenant_id,
+        "is_tenant_admin": user.is_tenant_admin,
+    })
     return Token(access_token=token)
 
 

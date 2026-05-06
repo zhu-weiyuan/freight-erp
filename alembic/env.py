@@ -17,8 +17,9 @@ config.set_main_option("sqlalchemy.url", settings.DATABASE_URL)
 # Import models so Alembic can detect schema changes
 from app.database import Base
 from app.models import (  # noqa: F401
-    user, customer, order, shipment, invoice,
-    document, audit, report,
+    tenant, user, customer, order, shipment, invoice,
+    document, audit, report, charge_template,
+    exchange_rate, credit_limit,
 )
 
 target_metadata = Base.metadata

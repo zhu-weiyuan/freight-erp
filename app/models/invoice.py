@@ -54,6 +54,10 @@ class Invoice(Base):
     
     notes = Column(Text)
     created_by = Column(Integer, ForeignKey("users.id"))
+    
+    # Tenant
+    tenant_id = Column(Integer, ForeignKey("tenants.id"), nullable=True, index=True)
+    
     created_at = Column(DateTime, default=datetime.utcnow)
     updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
 

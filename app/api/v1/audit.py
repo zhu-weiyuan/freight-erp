@@ -9,6 +9,7 @@ from ...database import get_db
 from ...models.audit import AuditLog
 from ...schemas.audit import AuditLogResponse, AuditLogListResponse
 from .auth import _get_current_user
+from ...core.tenant import tenant_aware_query, get_current_tenant_id, is_super_admin
 from ...models.user import User
 
 router = APIRouter()
@@ -31,7 +32,7 @@ def list_audit_logs(
     if not has_permission(current_user, "audit:view"):
         raise Exception("无权限查看审计日志")
 
-    q = db.query(AuditLog)
+    q = tenant_aware_query(db, AuditLog)
     if user_id:
         q = q.filter(AuditLog.user_id == user_id)
     if action:
@@ -65,7 +66,7 @@ def get_audit_log(
     if not has_permission(current_user, "audit:view"):
         raise Exception("无权限查看审计日志")
 
-    log = db.query(AuditLog).filter(AuditLog.id == log_id).first()
+    log = tenant_aware_query(db, AuditLog).filter(AuditLog.id == log_id).first()
     if not log:
         from fastapi import HTTPException
         raise HTTPException(status_code=404, detail="审计日志不存在")

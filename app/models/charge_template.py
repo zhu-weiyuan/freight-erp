@@ -1,6 +1,6 @@
 """费用模板模型 — 预设常用费用项，简化发票创建。"""
 from datetime import datetime
-from sqlalchemy import Column, Integer, String, Float, DateTime, Text, Boolean, Enum as SAEnum
+from sqlalchemy import Column, Integer, String, Float, DateTime, Text, Boolean, Enum as SAEnum, ForeignKey
 
 from ..database import Base
 import enum
@@ -62,5 +62,8 @@ class ChargeTemplate(Base):
     # 元信息
     is_active = Column(Boolean, default=True)           # 是否启用
     created_by = Column(Integer)                        # 创建人ID
+    
+    # Tenant
+    tenant_id = Column(Integer, ForeignKey("tenants.id"), nullable=True, index=True)
     created_at = Column(DateTime, default=datetime.utcnow)
     updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)

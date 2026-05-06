@@ -13,6 +13,7 @@ from ...schemas.customer import (
 )
 from ...core.security import get_current_user
 from ...core.permissions import require_permission
+from ...core.tenant import tenant_aware_query, inject_tenant_on_create
 from ...models.user import User
 
 router = APIRouter()
@@ -29,7 +30,7 @@ def list_customers(
     _user: User = Depends(require_permission("customers:read")),
 ):
     """客户列表（分页 + 搜索）。"""
-    q = db.query(Customer)
+    q = tenant_aware_query(db, Customer)
     if keyword:
         q = q.filter(Customer.name.ilike(f"%{keyword}%"))
     if customer_type:
@@ -50,6 +51,7 @@ def list_customers(
 def create_customer(data: CustomerCreate, db: Session = Depends(get_db), _user: User = Depends(require_permission("customers:create"))):
     """创建客户。"""
     customer = Customer(**data.model_dump(exclude={"contacts"}))
+    inject_tenant_on_create(customer)
     db.add(customer)
     db.flush()
     for contact_in in data.contacts:
@@ -63,7 +65,7 @@ def create_customer(data: CustomerCreate, db: Session = Depends(get_db), _user: 
 @router.get("/{customer_id}", response_model=CustomerResponse)
 def get_customer(customer_id: int, db: Session = Depends(get_db), _user: User = Depends(require_permission("customers:read"))):
     """获取客户详情。"""
-    customer = db.query(Customer).filter(Customer.id == customer_id).first()
+    customer = tenant_aware_query(db, Customer).filter(Customer.id == customer_id).first()
     if not customer:
         raise HTTPException(status_code=404, detail="客户不存在")
     return customer
@@ -72,7 +74,7 @@ def get_customer(customer_id: int, db: Session = Depends(get_db), _user: User = 
 @router.put("/{customer_id}", response_model=CustomerResponse)
 def update_customer(customer_id: int, data: CustomerUpdate, db: Session = Depends(get_db), _user: User = Depends(require_permission("customers:update"))):
     """更新客户。"""
-    customer = db.query(Customer).filter(Customer.id == customer_id).first()
+    customer = tenant_aware_query(db, Customer).filter(Customer.id == customer_id).first()
     if not customer:
         raise HTTPException(status_code=404, detail="客户不存在")
     for field, value in data.model_dump(exclude_unset=True).items():
@@ -85,7 +87,7 @@ def update_customer(customer_id: int, data: CustomerUpdate, db: Session = Depend
 @router.delete("/{customer_id}")
 def delete_customer(customer_id: int, db: Session = Depends(get_db), _user: User = Depends(require_permission("customers:delete"))):
     """删除客户（软删除，标记为 inactive）。"""
-    customer = db.query(Customer).filter(Customer.id == customer_id).first()
+    customer = tenant_aware_query(db, Customer).filter(Customer.id == customer_id).first()
     if not customer:
         raise HTTPException(status_code=404, detail="客户不存在")
     customer.status = "deleted"
@@ -98,10 +100,11 @@ def delete_customer(customer_id: int, db: Session = Depends(get_db), _user: User
 @router.post("/{customer_id}/contacts", response_model=ContactResponse)
 def add_contact(customer_id: int, data: ContactCreate, db: Session = Depends(get_db), _user: User = Depends(require_permission("customers:update"))):
     """添加联系人。"""
-    customer = db.query(Customer).filter(Customer.id == customer_id).first()
+    customer = tenant_aware_query(db, Customer).filter(Customer.id == customer_id).first()
     if not customer:
         raise HTTPException(status_code=404, detail="客户不存在")
     contact = CustomerContact(customer_id=customer_id, **data.model_dump())
+    inject_tenant_on_create(contact)
     db.add(contact)
     db.commit()
     db.refresh(contact)
@@ -118,7 +121,7 @@ def add_follow_up(
     db: Session = Depends(get_db),
 ):
     """添加跟进记录。"""
-    customer = db.query(Customer).filter(Customer.id == customer_id).first()
+    customer = tenant_aware_query(db, Customer).filter(Customer.id == customer_id).first()
     if not customer:
         raise HTTPException(status_code=404, detail="客户不存在")
     follow_up = FollowUpRecord(
@@ -128,6 +131,7 @@ def add_follow_up(
         next_follow_up_date=data.next_follow_up_date,
         created_by=current_user.id,
     )
+    inject_tenant_on_create(follow_up)
     db.add(follow_up)
     db.commit()
     db.refresh(follow_up)
@@ -138,7 +142,7 @@ def add_follow_up(
 def list_follow_ups(customer_id: int, skip: int = 0, limit: int = 50, db: Session = Depends(get_db), _user: User = Depends(require_permission("customers:read"))):
     """获取跟进记录列表。"""
     records = (
-        db.query(FollowUpRecord)
+        tenant_aware_query(db, FollowUpRecord)
         .filter(FollowUpRecord.customer_id == customer_id)
         .order_by(FollowUpRecord.created_at.desc())
         .offset(skip).limit(limit)

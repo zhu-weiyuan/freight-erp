@@ -65,6 +65,33 @@
 
 ## 变更记录
 
+### 2026-05-06 (第三次推进)
+- [B 模块审查] 小朱已完成 B-1/B-2/B-3/B-8 + conftest 更新
+  - 测试：88/111 pass，零回归（23 个预存失败不变）
+  - `tenants.py` API 写到一半被中断，文件未保存
+  - B-4/B-5（Service/API 层适配）未开始
+  - B-6（租户管理 API）未完成
+  - B-7（前端）/ B-9（隔离测试）未开始
+
+### 2026-05-06 (第二次推进)
+- [A-2~A-8 完成] 小朱交付报表前端全部页面 ✅
+  - Commit: `17b9959`
+  - 13 个 API 函数 + 5 个 Vue 页面 + 5 条路由 + 菜单项
+- [B-1 准备] 创建 `B1_TASK_SPEC.md` 详细任务规格
+  - Tenant 模型 + 10 张表加 tenant_id
+  - 验收标准 + 注意事项已定义
+- [待做] A-9 E2E 验证、B-1 启动
+
+### 2026-05-06
+- [Phase 3B+] 大哥确认方案，直接开干
+- [A-1 完成] Excel 导出 API 全部修复，18/18 报表测试通过
+  - 修复 UTF-8 文件名编码（`urllib.parse.quote`）
+  - 修复 ValueError 未捕获导致 500（改为 HTTP 400）
+  - 修复测试侧 6 个 bug（import io、openpyxl cell 访问、状态码断言）
+- [PM_LOG] Phase 3B+ 启动状态更新
+- [B-3 设计] MULTI_TENANT_DESIGN.md 评审通过，设计完整可执行
+- [全量测试] 88/111 pass，23 个预存失败（credit_limits + exchange_rates）
+
 ### 2026-05-05
 - [创建] 项目初始化，Phase 0 + Phase 1 MVP 完成（75 文件）
 - [修复] 安全审查后 6 个 bug 全部修复
@@ -166,3 +193,56 @@
 - test_documents.py：所有测试添加认证 header
 - admin_user fixture：复用已有用户，避免 UNIQUE constraint 冲突
 - **57/57 tests pass ✅**
+
+---
+
+## Phase 3B+ 任务拆解 (2026-05-06)
+
+- [规划] Phase 3B+ 三大模块评估拆解完成
+  - P1 报表模块（~23.5h）— 后端已就绪，差 Excel 导出 + 前端页面
+  - P2 多租户支持（~32h）— 全栈改造，越晚做成本越高
+  - P3 移动端/PWA（~26h）— 纯前端，可最后做
+  - 总工时 ~81.5h，排期 3 周
+  - 详细任务拆解见 `PHASE_3B_TASKS.md`
+- [已确认] 多租户隔离方案：Row-Level Security（应用层）
+  - 详细设计见 `MULTI_TENANT_DESIGN.md`
+  - 核心：`tenant_query()` 自动过滤 + JWT 注入 tenant_id + ContextVar 上下文
+- [已完成] A-1：Excel 导出 API ✅
+  - `reports.py` + `report_service.py` 完整实现（4 种报表 + openpyxl 样式）
+  - Bug 修复：UTF-8 文件名编码（`urllib.parse.quote` 替代错误的 encode/decode）
+  - Bug 修复：Unsupported report type 捕获 ValueError → HTTP 400
+  - 18/18 report tests pass ✅
+- [已完成] A-2~A-8：报表前端全部完成 ✅
+  - A-2: `modules.ts` 新增 13 个函数（8 查询 + 1 导出）
+  - A-3: `ReportList.vue` — 4 张报表卡片 + 日期筛选 + Excel 导出
+  - A-4: `CustomerRevenue.vue` — 汇总卡片 + 柱状图 + 数据表格
+  - A-5: `RouteVolume.vue` — 柱状图(收入) + 饼图(货量) + 表格
+  - A-6: `ProfitAnalysis.vue` — 维度切换 + 对比柱状图 + 利润率折线
+  - A-7: `MonthlySummary.vue` — 多系列趋势图 + 表格
+  - A-8: 5 条路由 + MainLayout "数据分析"菜单项
+  - Commit: `17b9959`
+- [待做] A-9：E2E 验证（需启动前端 dev server）
+- [已完成] B-1：Tenant 模型 + 各表加 tenant_id ✅
+  - `tenant.py` 模型：TenantStatus/TenantPlan + 配额默认值
+  - User 加 `tenant_id` + `is_tenant_admin` + 关系
+  - 10 张业务表加 `tenant_id` ForeignKey
+  - `__init__.py` 导出 Tenant/TenantStatus/TenantPlan
+- [已完成] B-2：Alembic 迁移 ✅
+  - `002_add_multi_tenant.py`：创建 tenants 表 + 默认租户 + 所有表加 tenant_id
+  - 存量数据 backfill tenant_id=1
+- [已完成] B-3（核心）：数据隔离层 ✅
+  - `core/tenant.py`：ContextVar 上下文 + `tenant_aware_query()` + `inject_tenant_on_create()`
+  - `TenantMiddleware`：从 JWT 提取 tenant_id 注入上下文
+  - super_admin 跨租户查询支持
+- [已完成] B-8：JWT payload 扩展 ✅
+  - 登录返回 tenant_id + is_tenant_admin
+- [已完成] conftest.py 更新 ✅
+  - default_tenant/admin_user fixtures 关联 tenant_id
+- [未完成] B-4：API 层未使用 tenant_aware_query（仍用 db.query）
+- [未完成] B-5：Service 层未使用 tenant_aware_query
+- [未完成] B-6：租户管理 API（tenants.py 写到一半被中断）
+- [未完成] B-7：租户管理前端
+- [未完成] B-9：多租户隔离测试
+- [风险] 报表 service 层 N+1 查询需优化
+- [风险] 多租户改造会影响现有测试（需同步更新 conftest fixtures）
+- [已有问题] 23 个预存测试失败（credit_limits: 字段名错误; exchange_rates: 缺 auth header）

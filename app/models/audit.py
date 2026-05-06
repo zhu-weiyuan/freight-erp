@@ -2,7 +2,7 @@
 import enum
 from datetime import datetime
 
-from sqlalchemy import Column, Integer, String, Text, DateTime, Index
+from sqlalchemy import Column, Integer, String, Text, DateTime, ForeignKey, Index
 from sqlalchemy.sql import func
 
 from ..database import Base
@@ -31,6 +31,7 @@ class AuditLog(Base):
     resource_id = Column(Integer, nullable=True)
     ip_address = Column(String(45), nullable=True)
     user_agent = Column(String(512), nullable=True)
+    tenant_id = Column(Integer, ForeignKey("tenants.id"), nullable=True, index=True)
     details = Column(Text, nullable=True)  # JSON string
     created_at = Column(DateTime, server_default=func.now(), nullable=False, index=True)
 
