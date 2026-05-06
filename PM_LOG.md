@@ -65,6 +65,16 @@
 
 ## 变更记录
 
+### 2026-05-06 (第四次推进)
+- [B-4/B-5 完成] API层 + Service层多租户隔离 ✅
+  - 所有API路由使用 tenant_aware_query() 替代 db.query()
+  - 创建操作自动注入 tenant_id (inject_tenant_on_create)
+  - Service层(order/customer/charge_template)同步适配
+  - Dashboard添加 _tenant_filter 处理聚合查询
+  - 108 tests pass, zero regressions
+  - Commit: `cf0c237`
+- [待做] B-6: 租户管理 CRUD API、B-7: 租户管理前端、B-9: 多租户隔离测试
+
 ### 2026-05-06 (第三次推进)
 - [B 模块审查] 小朱已完成 B-1/B-2/B-3/B-8 + conftest 更新
   - 测试：88/111 pass，零回归（23 个预存失败不变）
@@ -238,8 +248,8 @@
   - 登录返回 tenant_id + is_tenant_admin
 - [已完成] conftest.py 更新 ✅
   - default_tenant/admin_user fixtures 关联 tenant_id
-- [未完成] B-4：API 层未使用 tenant_aware_query（仍用 db.query）
-- [未完成] B-5：Service 层未使用 tenant_aware_query
+- [已完成] B-4：API 层全部使用 tenant_aware_query ✅ (commit cf0c237)
+- [已完成] B-5：Service 层(order/customer/charge_template) 适配 tenant_aware_query ✅ (commit cf0c237)
 - [未完成] B-6：租户管理 API（tenants.py 写到一半被中断）
 - [未完成] B-7：租户管理前端
 - [未完成] B-9：多租户隔离测试
