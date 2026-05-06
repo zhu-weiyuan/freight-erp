@@ -100,7 +100,7 @@
 <script setup lang="ts">
 import { ref, reactive, onMounted } from 'vue'
 import { ElMessage } from 'element-plus'
-import { api } from '@/api'
+import api from '@/api'
 
 const typeMap: Record<string, string> = {
   bill_of_lading: '提单 B/L', commercial_invoice: '商业发票', packing_list: '装箱单',

@@ -224,7 +224,7 @@
 import { ref, reactive, onMounted } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import type { FormInstance } from 'element-plus'
-import { api } from '@/api'
+import api from '@/api'
 
 // 状态映射
 const statusMap: Record<string, string> = {
