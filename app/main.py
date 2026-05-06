@@ -5,7 +5,7 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from .config import settings
 from .database import init_db
-from .api.v1 import auth, customers, orders, shipments, invoices, documents, dashboard, audit, reports, charge_templates, exchange_rates, credit_limits, tenants
+from .api.v1 import auth, customers, orders, shipments, invoices, documents, dashboard, audit, reports, charge_templates, exchange_rates, credit_limits, tenants, mobile
 from .core.middleware import AuditMiddleware, TenantMiddleware
 from .core.websocket import websocket_endpoint
 
@@ -59,6 +59,7 @@ app.include_router(charge_templates.router, prefix="/api/v1/charge-templates", t
 app.include_router(exchange_rates.router, prefix="/api/v1/exchange-rates", tags=["汇率管理"])
 app.include_router(credit_limits.router, prefix="/api/v1/credit-limits", tags=["信用额度"])
 app.include_router(tenants.router, prefix="/api/v1/tenants", tags=["租户管理"])
+app.include_router(mobile.router, prefix="/api/v1/mobile", tags=["移动端API"])
 
 
 # WebSocket endpoint for real-time notifications
@@ -96,5 +97,6 @@ def root():
             {"name": "费用模板", "path": "/api/v1/charge-templates"},
             {"name": "汇率管理", "path": "/api/v1/exchange-rates"},
             {"name": "信用额度", "path": "/api/v1/credit-limits"},
+            {"name": "移动端API", "path": "/api/v1/mobile"},
         ],
     }
