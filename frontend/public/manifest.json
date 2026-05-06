@@ -1,0 +1,18 @@
+{
+  "name": "FreightFlow ERP - 国际物流货代管理系统",
+  "short_name": "FreightFlow",
+  "description": "国际货运代理ERP管理系统",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#ffffff",
+  "theme_color": "#409eff",
+  "orientation": "any",
+  "icons": [
+    {
+      "src": "/vite.svg",
+      "sizes": "192x192",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
