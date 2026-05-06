@@ -73,7 +73,8 @@
   - Dashboard添加 _tenant_filter 处理聚合查询
   - 108 tests pass, zero regressions
   - Commit: `cf0c237`
-- [待做] B-6: 租户管理 CRUD API、B-7: 租户管理前端、B-9: 多租户隔离测试
+- [已完成] B-6: 租户管理 CRUD API ✅ (commit 518035f)
+- [待做] B-7: 租户管理前端、B-9: 多租户隔离测试
 
 ### 2026-05-06 (第三次推进)
 - [B 模块审查] 小朱已完成 B-1/B-2/B-3/B-8 + conftest 更新
