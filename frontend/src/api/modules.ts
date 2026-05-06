@@ -55,3 +55,85 @@ export const createInvoice = (data: any) =>
 // Dashboard
 export const getDashboard = () =>
   api.get('/dashboard/')
+
+// ─── Reports ──────────────────────────────────────────────
+
+/** 客户收入分析（POST） */
+export const postCustomerRevenue = (data: {
+  start_date: string
+  end_date: string
+  min_order_count?: number
+  sort_by?: string
+  limit?: number
+}) => api.post('/reports/customer-revenue', data)
+
+/** 客户收入分析（GET 快捷查询） */
+export const getCustomerRevenue = (params: {
+  months?: number
+  min_order_count?: number
+  sort_by?: string
+  limit?: number
+}) => api.get('/reports/customer-revenue', { params })
+
+/** 航线货量分析（POST） */
+export const postRouteVolume = (data: {
+  start_date: string
+  end_date: string
+  transport_mode?: string
+  sort_by?: string
+  limit?: number
+}) => api.post('/reports/route-volume', data)
+
+/** 航线货量分析（GET 快捷查询） */
+export const getRouteVolume = (params: {
+  months?: number
+  transport_mode?: string
+  sort_by?: string
+  limit?: number
+}) => api.get('/reports/route-volume', { params })
+
+/** 利润分析（POST） */
+export const postProfitAnalysis = (data: {
+  start_date: string
+  end_date: string
+  dimension?: string
+  currency?: string
+}) => api.post('/reports/profit', data)
+
+/** 利润分析（GET 快捷查询） */
+export const getProfitAnalysis = (params: {
+  months?: number
+  dimension?: string
+}) => api.get('/reports/profit', { params })
+
+/** 月度业务汇总（POST） */
+export const postMonthlySummary = (data: {
+  start_date: string
+  end_date: string
+}) => api.post('/reports/monthly-summary', data)
+
+/** 月度业务汇总（GET 快捷查询） */
+export const getMonthlySummary = (params: {
+  months?: number
+}) => api.get('/reports/monthly-summary', { params })
+
+/** Excel 导出 */
+export const exportReportExcel = (
+  reportType: string,
+  params?: {
+    start_date?: string
+    end_date?: string
+    min_order_count?: number
+    sort_by?: string
+    limit?: number
+    transport_mode?: string
+    dimension?: string
+    currency?: string
+  },
+) =>
+  api.get(`/reports/export/${reportType}`, {
+    params,
+    responseType: 'blob',
+  })
+
+

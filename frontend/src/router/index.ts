@@ -73,6 +73,37 @@ const routes: RouteRecordRaw[] = [
         component: () => import('@/views/audit/AuditLog.vue'),
         meta: { title: '审计日志', icon: 'Document' },
       },
+      // ─── Reports ──────────────────────────────
+      {
+        path: 'reports',
+        name: 'Reports',
+        component: () => import('@/views/reports/ReportList.vue'),
+        meta: { title: '数据分析', icon: 'DataAnalysis' },
+      },
+      {
+        path: 'reports/customer-revenue',
+        name: 'CustomerRevenue',
+        component: () => import('@/views/reports/CustomerRevenue.vue'),
+        meta: { title: '客户收入分析', hidden: true },
+      },
+      {
+        path: 'reports/route-volume',
+        name: 'RouteVolume',
+        component: () => import('@/views/reports/RouteVolume.vue'),
+        meta: { title: '航线货量分析', hidden: true },
+      },
+      {
+        path: 'reports/profit-analysis',
+        name: 'ProfitAnalysis',
+        component: () => import('@/views/reports/ProfitAnalysis.vue'),
+        meta: { title: '利润分析', hidden: true },
+      },
+      {
+        path: 'reports/monthly-summary',
+        name: 'MonthlySummary',
+        component: () => import('@/views/reports/MonthlySummary.vue'),
+        meta: { title: '月度业务汇总', hidden: true },
+      },
     ],
   },
 ]
