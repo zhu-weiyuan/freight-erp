@@ -136,6 +136,56 @@ export const exportReportExcel = (
     responseType: 'blob',
   })
 
+// ─── Tenants (super_admin only) ──────────────────────────────
+
+/** 租户列表 */
+export const listTenants = (params: {
+  skip?: number
+  limit?: number
+  status?: string
+  plan?: string
+}) => api.get('/tenants/', { params })
+
+/** 租户详情 */
+export const getTenant = (id: number) =>
+  api.get(`/tenants/${id}`)
+
+/** 创建租户 */
+export const createTenant = (data: {
+  name: string
+  slug?: string
+  plan?: string
+  contact_name?: string
+  contact_email?: string
+  contact_phone?: string
+}) => api.post('/tenants/', data)
+
+/** 更新租户 */
+export const updateTenant = (id: number, data: {
+  name?: string
+  status?: string
+  plan?: string
+  max_users?: number | null
+  max_orders_per_month?: number | null
+  contact_name?: string
+  contact_email?: string
+  contact_phone?: string
+}) => api.put(`/tenants/${id}`, data)
+
+/** 删除租户 */
+export const deleteTenant = (id: number) =>
+  api.delete(`/tenants/${id}`)
+
+/** 租户统计 */
+export const getTenantStats = (id: number) =>
+  api.get(`/tenants/${id}/stats`)
+
+/** 租户用户列表 */
+export const listTenantUsers = (tenantId: number, params?: {
+  skip?: number
+  limit?: number
+}) => api.get(`/tenants/${tenantId}/users`, { params })
+
 // Tenants
 export const listTenants = (params?: { status?: string; plan?: string; skip?: number; limit?: number }) =>
   api.get('/tenants/', { params })

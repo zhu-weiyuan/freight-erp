@@ -79,6 +79,12 @@ const routes: RouteRecordRaw[] = [
         component: () => import('@/views/tenants/TenantList.vue'),
         meta: { title: '租户管理', icon: 'OfficeBuilding' },
       },
+      {
+        path: 'tenants/:id',
+        name: 'TenantDetail',
+        component: () => import('@/views/tenants/TenantDetail.vue'),
+        meta: { title: '租户详情', hidden: true },
+      },
       // ─── Reports ──────────────────────────────
       {
         path: 'reports',

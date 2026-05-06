@@ -76,7 +76,8 @@
 - [已完成] B-6: 租户管理 CRUD API ✅ (commit 518035f)
 - [已完成] B-9: 多租户隔离测试 ✅ 6/6 pass (commit a28c5b4)
 - [已完成] B-7: 租户管理前端 ✅ TenantList.vue + API + 路由 + 菜单 (commit c82693b)
-- [测试] 117/117 pass, zero failures! (预存 exchange_rates + credit_limits 也修好了)
+- [已完成] 注册流程改造 ✅ SelfRegister schema + /auth/self-register + 5测试 (commit 09fe867)
+- [测试] 122/122 pass, zero failures!
 
 ### 2026-05-06 (第三次推进)
 - [B 模块审查] 小朱已完成 B-1/B-2/B-3/B-8 + conftest 更新

@@ -49,8 +49,8 @@
           <el-icon><DataAnalysis /></el-icon>
           <template #title>数据分析</template>
         </el-menu-item>
-        <el-menu-item index="/tenants">
-          <el-icon><Suitcase /></el-icon>
+        <el-menu-item index="/tenants" v-if="isSuperAdmin">
+          <el-icon><OfficeBuilding /></el-icon>
           <template #title>租户管理</template>
         </el-menu-item>
       </el-menu>
@@ -95,7 +95,7 @@ import { ref, computed } from 'vue'
 import { useRoute } from 'vue-router'
 import { useUserStore } from '@/stores/user'
 import {
-  Odometer, User, List, Money, Van, Document, Files, DocumentCopy, DataAnalysis, Suitcase, Fold, Expand, ArrowDown,
+  Odometer, User, List, Money, Van, Document, Files, DocumentCopy, DataAnalysis, OfficeBuilding, Fold, Expand, ArrowDown,
 } from '@element-plus/icons-vue'
 import NotificationBell from '@/components/NotificationBell.vue'
 
@@ -105,6 +105,7 @@ const isCollapse = ref(false)
 
 const activeMenu = computed(() => route.path)
 const currentTitle = computed(() => (route.meta.title as string) || 'FreightFlow')
+const isSuperAdmin = computed(() => userStore.userInfo?.role === 'super_admin')
 
 const handleCommand = (command: string) => {
   if (command === 'logout') {
