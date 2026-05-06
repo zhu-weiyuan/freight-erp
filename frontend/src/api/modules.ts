@@ -136,4 +136,20 @@ export const exportReportExcel = (
     responseType: 'blob',
   })
 
+// Tenants
+export const listTenants = (params?: { status?: string; plan?: string; skip?: number; limit?: number }) =>
+  api.get('/tenants/', { params })
+
+export const getTenant = (id: number) =>
+  api.get(`/tenants/${id}`)
+
+export const createTenant = (data: any) =>
+  api.post('/tenants/', data)
+
+export const updateTenant = (id: number, data: any) =>
+  api.put(`/tenants/${id}`, data)
+
+export const getTenantStats = (id: number) =>
+  api.get(`/tenants/${id}/stats`)
+
 

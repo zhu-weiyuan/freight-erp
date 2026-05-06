@@ -49,6 +49,10 @@
           <el-icon><DataAnalysis /></el-icon>
           <template #title>数据分析</template>
         </el-menu-item>
+        <el-menu-item index="/tenants">
+          <el-icon><Suitcase /></el-icon>
+          <template #title>租户管理</template>
+        </el-menu-item>
       </el-menu>
     </el-aside>
 
@@ -91,7 +95,7 @@ import { ref, computed } from 'vue'
 import { useRoute } from 'vue-router'
 import { useUserStore } from '@/stores/user'
 import {
-  Odometer, User, List, Money, Van, Document, Files, DocumentCopy, DataAnalysis, Fold, Expand, ArrowDown,
+  Odometer, User, List, Money, Van, Document, Files, DocumentCopy, DataAnalysis, Suitcase, Fold, Expand, ArrowDown,
 } from '@element-plus/icons-vue'
 import NotificationBell from '@/components/NotificationBell.vue'
 
