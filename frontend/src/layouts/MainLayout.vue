@@ -9,10 +9,12 @@
       <el-menu
         :default-active="activeMenu"
         :collapse="isCollapse"
+        :ellipsis="false"
         router
         background-color="#304156"
         text-color="#bfcbd9"
         active-text-color="#409eff"
+        class="sidebar-menu"
       >
         <el-menu-item index="/dashboard"><el-icon><Odometer/></el-icon><template #title>仪表盘</template></el-menu-item>
         <el-menu-item index="/customers"><el-icon><UserIcon/></el-icon><template #title>客户管理</template></el-menu-item>
@@ -119,9 +121,28 @@ const handleCommand = (cmd: string) => { if (cmd === 'logout') userStore.logout(
 
 <style scoped>
 .layout { height: 100vh; }
-.aside { background-color: #304156; transition: width 0.3s; overflow: hidden; }
-.logo { height: 60px; line-height: 60px; text-align: center; color: #fff; font-size: 20px; font-weight: bold; background-color: #2b3a49; }
+.aside { background-color: #304156; transition: width 0.3s; overflow: hidden; flex-shrink: 0; }
+.logo {
+  height: 50px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  color: #fff;
+  font-size: 17px;
+  font-weight: 600;
+  background-color: #263445;
+  white-space: nowrap;
+  overflow: hidden;
+  padding: 0 16px;
+}
 .drawer-logo { padding: 16px; color: #fff; font-size: 18px; font-weight: bold; background-color: #2b3a49; }
+.sidebar-menu {
+  border-right: none !important;
+}
+.sidebar-menu .el-menu--collapse {
+  width: 64px !important;
+}
 .header { display: flex; align-items: center; justify-content: space-between; border-bottom: 1px solid #e6e6e6; background: #fff; padding: 0 16px; height: 50px; }
 .header-left { display: flex; align-items: center; gap: 12px; }
 .collapse-btn { cursor: pointer; font-size: 20px; }

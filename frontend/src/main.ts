@@ -23,12 +23,12 @@ app.component('RouterLink', RouterLink)
 app.mount('#app')
 
 // ─── Service Worker Registration (PWA) ──────────────────────
-if ('serviceWorker' in navigator) {
+// Disabled in dev to avoid HMR conflicts
+if (import.meta.env.PROD && 'serviceWorker' in navigator) {
   window.addEventListener('load', () => {
     navigator.serviceWorker.register('/sw.js').then(
       (registration) => {
         console.log('[SW] Registered:', registration.scope)
-        // Check for updates every 60s
         setInterval(() => registration.update(), 60_000)
       },
       (err) => {
