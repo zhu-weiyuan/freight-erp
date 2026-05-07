@@ -3,7 +3,7 @@
 ## 项目概览
 - **技术栈：** FastAPI + SQLAlchemy + SQLite → PostgreSQL | Vue 3 + TS + Element Plus | Docker Compose
 - **路径：** `C:\Users\Administrator\.openclaw\workspace\freight-erp`
-- **分支：** master | **最新提交：** `74a6651` (2026-05-07)
+- **分支：** master | **最新提交：** `2f80509` (2026-05-07)
 
 ---
 
@@ -21,10 +21,32 @@
 | Phase 6 | report_service清理+测试(76%→98%) + Vite chunk拆分 | ✅ | 237 pass | 98% |
 | Phase 7 | tasks.py覆盖(57%→87%) + 租户邀请系统 + 通知修复 | ✅ | 258 pass | 86% |
 | Phase 8 | shipment_service(100%) + credit_limit_service(96%) 测试补全 | ✅ | 278 pass | 87% |
+| Phase 9 | Alembic修复 + 代码质量清理(未使用导入) | ✅ | 299 pass | 87% |
 
 ---
 
-## Phase 8 — 最新完成 (2026-05-07)
+## Phase 9 — 最新完成 (2026-05-07)
+
+### 变更内容
+| # | 描述 | Commit |
+|---|------|--------|
+| 1 | Alembic revision mismatch 修复 (`001_initial_baseline` → `001_initial`) | `fbd3a04` |
+| 2 | 002 migration `except Exception` → `except OperationalError` (精确异常处理) | `fbd3a04` |
+| 3 | ~40 处未使用导入清理 (30个文件, API/Models/Schemas/Services/Core/Utils) | `2f80509` |
+
+### 修复详情
+- **Alembic P0**: `002_add_multi_tenant.py` 的 `down_revision = '001_initial_baseline'` 与 `001` 实际 revision ID `'001_initial'` 不匹配 → `alembic upgrade head` 会报 KeyError
+- **Alembic P2**: 迁移脚本中 `except Exception: pass` 隐藏真实错误 → 改为 `except OperationalError` 仅跳过表不存在的情况
+- **代码质量**: 清理 34 个文件中的 ~40 处未使用导入，减少噪音和潜在混淆
+- **修复**: exchange_rate_service.py 重复 import 块合并
+
+### 测试
+- **总测试数**: 299 pass, 0 fail
+- **覆盖率**: 87%
+
+---
+
+## Phase 8 — 完成 (2026-05-07)
 
 ### 变更内容
 | # | 描述 | Commit |
@@ -243,7 +265,7 @@
 
 **项目总结：** FreightFlow ERP 已完成 Phase 0-8，达到可部署状态。核心功能闭环：认证→客户→订单→货运→发票→单证→报表→多租户(含邀请制)→移动端→实时通知。299/299 tests pass, 87% coverage。
 
-**剩余事项：** P1-6 前端 E2E 测试（需 Playwright/Cypress 浏览器环境）
+**剩余事项：** 前端 E2E 测试（需 Playwright/Cypress 浏览器环境）
 
 ### P1 — 建议上线前完成（更新）
 | # | 事项 | 说明 |
