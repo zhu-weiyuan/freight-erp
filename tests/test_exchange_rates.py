@@ -34,15 +34,17 @@ def test_list_currencies(client, db_session: Session, admin_jwt: str):
 
 def test_create_currency(client, db_session: Session, admin_jwt: str):
     headers = _auth_header(admin_jwt)
+    # Use a unique code to avoid conflicts with other tests
+    code = f"TEST{hash(date.today().isoformat()) % 10000}"
     resp = client.post(
         "/api/v1/exchange-rates/currencies",
-        json={"code": "AUD", "name": "澳元", "symbol": "A$"},
+        json={"code": code, "name": "测试货币", "symbol": "T$"},
         headers=headers,
     )
     assert resp.status_code == 201
     data = resp.json()
-    assert data["code"] == "AUD"
-    assert data["name"] == "澳元"
+    assert data["code"] == code
+    assert data["name"] == "测试货币"
 
 
 def test_init_currencies_idempotent(client, db_session: Session, admin_jwt: str):
@@ -157,17 +159,22 @@ def test_convert_same_currency(client, db_session: Session, admin_jwt: str):
 def test_convert_with_rate(client, db_session: Session, admin_jwt: str):
     """有汇率记录时转换。"""
     headers = _auth_header(admin_jwt)
-    # Set USD→CNY rate with unique date to avoid UNIQUE constraint conflicts
+    # Use unique currency pair to avoid UNIQUE constraint conflicts
+    base_code = f"CB{hash(date.today().isoformat()) % 10000}"
+    target_code = f"CT{hash(date.today().isoformat()) % 10000}"
+    # Register currencies first
+    client.post("/api/v1/exchange-rates/currencies", json={"code": base_code, "name": "Base", "symbol": "B"}, headers=headers)
+    client.post("/api/v1/exchange-rates/currencies", json={"code": target_code, "name": "Target", "symbol": "T"}, headers=headers)
     d = date.today() - timedelta(days=20)
     client.post(
         "/api/v1/exchange-rates/rates",
-        json={"base_currency": "USD", "target_currency": "CNY", "rate": 7.25, "rate_date": d.isoformat()},
+        json={"base_currency": base_code, "target_currency": target_code, "rate": 7.25, "rate_date": d.isoformat()},
         headers=headers,
     )
 
     resp = client.post(
         "/api/v1/exchange-rates/convert",
-        json={"amount": 1000, "from_currency": "USD", "to_currency": "CNY"},
+        json={"amount": 1000, "from_currency": base_code, "to_currency": target_code},
         headers=headers,
     )
     assert resp.status_code == 200

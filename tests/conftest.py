@@ -32,11 +32,12 @@ from app.main import app
 
 @pytest.fixture
 def db_session():
-    """Fresh database session per test."""
+    """Database session per test with automatic rollback for isolation."""
     db = SessionLocal()
     try:
         yield db
     finally:
+        db.rollback()  # Rollback any uncommitted changes for test isolation
         db.close()
 
 
