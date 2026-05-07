@@ -20,13 +20,20 @@ class ConnectionManager:
                 del self.active_connections[user_id]
 
     async def send_to_user(self, user_id: int, message: dict):
-        """Send message to a specific user."""
+        """Send message to a specific user, cleaning up dead connections."""
         if user_id in self.active_connections:
+            dead = set()
             for ws in list(self.active_connections[user_id]):
                 try:
                     await ws.send_json(message)
                 except Exception:
-                    pass
+                    dead.add(ws)
+            # Clean up dead connections
+            for ws in dead:
+                self.active_connections[user_id].discard(ws)
+            # Remove user entry if all connections are dead
+            if not self.active_connections.get(user_id):
+                del self.active_connections[user_id]
 
     async def send_to_all(self, message: dict):
         """Broadcast to all connected users."""

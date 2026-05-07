@@ -1,5 +1,7 @@
 """FreightFlow ERP — FastAPI 主应用。"""
 import logging
+from contextlib import asynccontextmanager
+
 from fastapi import FastAPI, WebSocket
 from fastapi.middleware.cors import CORSMiddleware
 
@@ -15,10 +17,24 @@ logging.basicConfig(
     format="%(asctime)s [%(name)s] %(levelname)s: %(message)s",
 )
 
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    """Lifespan handler for startup/shutdown (replaces deprecated on_event)."""
+    if settings.DEBUG:
+        init_db()
+        print("[FreightFlow] Database initialized (dev mode)")
+    else:
+        print("[FreightFlow] Production mode — use Alembic for migrations")
+    yield
+    # Cleanup on shutdown if needed
+
+
 app = FastAPI(
     title="FreightFlow ERP",
     description="国际物流货代 ERP 管理系统",
     version="1.0.0",
+    lifespan=lifespan,
 )
 
 # CORS
@@ -33,16 +49,6 @@ app.add_middleware(
 # Middleware (order matters: last added = first executed)
 app.add_middleware(AuditMiddleware)
 app.add_middleware(TenantMiddleware)
-
-
-@app.on_event("startup")
-def on_startup():
-    """Initialize database (dev only — production uses Alembic)."""
-    if settings.DEBUG:
-        init_db()
-        print("[FreightFlow] Database initialized (dev mode)")
-    else:
-        print("[FreightFlow] Production mode — use Alembic for migrations")
 
 
 # Register routers (v1 API)
@@ -74,7 +80,24 @@ async def ws_endpoint(websocket: WebSocket):
 
 @app.get("/api/health")
 def health_check():
-    return {"status": "ok", "service": "FreightFlow ERP"}
+    """Health check endpoint with database connectivity verification."""
+    from sqlalchemy import text
+    from .database import SessionLocal
+
+    db_ok = False
+    try:
+        db = SessionLocal()
+        db.execute(text("SELECT 1"))
+        db.close()
+        db_ok = True
+    except Exception:
+        pass
+
+    return {
+        "status": "ok" if db_ok else "degraded",
+        "service": "FreightFlow ERP",
+        "database": db_ok,
+    }
 
 
 @app.get("/")
