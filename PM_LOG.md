@@ -3,7 +3,7 @@
 ## 项目概览
 - **技术栈：** FastAPI + SQLAlchemy + SQLite → PostgreSQL | Vue 3 + TS + Element Plus | Docker Compose
 - **路径：** `C:\Users\Administrator\.openclaw\workspace\freight-erp`
-- **分支：** master | **最新提交：** `c832b59` (2026-05-07)
+- **分支：** master | **最新提交：** `525f078` (2026-05-07)
 
 ---
 
@@ -132,6 +132,11 @@
 
 ## 变更记录
 
+### 2026-05-07 (P1 改进)
+- [tasks.py] 测试补全 57%→87%, +6 tests (ship_schedule_warnings + credit_limit_warnings) ✅ (commit 525f078)
+- [租户邀请] TenantInvite model + schemas + 4 API endpoints + 5 tests ✅ (commit 525f078)
+- [测试] 237→248 pass, 84%→85% coverage
+
 ### 2026-05-07 (Phase 6)
 - [report_service] 清理死代码(_date_filter/subquery) + __import__→正规导入 ✅ (commit c832b59)
 - [测试] report_service 76%→98%, +16 tests, 总计 237/237 pass ✅
@@ -177,13 +182,23 @@
 
 ---
 
-**项目总结：** FreightFlow ERP 已完成 Phase 0-6，达到可部署状态。核心功能闭环：认证→客户→订单→货运→发票→单证→报表→多租户→移动端。237/237 tests pass, report_service 98% coverage。
+**项目总结：** FreightFlow ERP 已完成 Phase 0-6 + P1 改进，达到可部署状态。核心功能闭环：认证→客户→订单→货运→发票→单证→报表→多租户(含邀请制)→移动端。248/248 tests pass, 85% coverage。
 
 ### P1 — 建议上线前完成（更新）
 | # | 事项 | 说明 |
 |---|------|------|
 | 1 | ~~report_service 测试补全~~ | ✅ 已完成 (98%) |
 | 2 | ~~前端 chunk 拆分~~ | ✅ 已完成 |
-| 3 | tasks.py 测试补全 | 57% → 80%+ (新增的通知/信用额度检查) |
-| 4 | 前端 E2E 测试 | Playwright/Cypress 端到端覆盖 |
-| 5 | 租户邀请制注册 | 当前仅支持自助创建，需补邀请加入已有租户 |
+| 3 | ~~tasks.py 测试补全~~ | ✅ 57% → 87% (+6 tests, commit 525f078) |
+| 4 | ~~租户邀请制注册~~ | ✅ TenantInvite model + API + 5 tests (commit 525f078) |
+| 5 | 前端 E2E 测试 | Playwright/Cypress 端到端覆盖 |
+
+### P1 完成总结 (2026-05-07)
+- **总测试数**: 237 → **248** (+11)
+- **总覆盖率**: 84% → **85%**
+- **tasks.py**: 57% → **87%** (剩余未覆盖均为 Celery 专用代码)
+- **租户邀请系统**: TenantInvite model + InviteCreate/Accept/Response schemas + 4 API endpoints
+  - `POST /api/v1/tenants/{id}/invites` — 创建邀请
+  - `GET /api/v1/tenants/{id}/invites` — 查询邀请列表
+  - `DELETE /api/v1/tenants/{id}/invites/{invite_id}` — 撤销邀请
+  - `POST /api/v1/tenants/invites/accept` — 接受邀请（公开端点，自动创建用户+返回JWT）
