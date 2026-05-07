@@ -3,7 +3,7 @@
 ## 项目概览
 - **技术栈：** FastAPI + SQLAlchemy + SQLite → PostgreSQL | Vue 3 + TS + Element Plus | Docker Compose
 - **路径：** `C:\Users\Administrator\.openclaw\workspace\freight-erp`
-- **分支：** master | **最新提交：** `651ee5b` (2026-05-07)
+- **分支：** master | **最新提交：** `c832b59` (2026-05-07)
 
 ---
 
@@ -18,10 +18,32 @@
 | Phase 3C | 移动端/PWA响应式适配 | ✅ | 158 pass | 83% |
 | Phase 4 | 质量提升 (Docker/WebSocket/lifespan/validators) | ✅ | 221 pass | 85% |
 | Phase 5 | 前端补全 (费用模板) + report_service优化 | ✅ | 221 pass | 84% |
+| Phase 6 | report_service清理+测试(76%→98%) + Vite chunk拆分 | ✅ | 237 pass | 98% |
 
 ---
 
-## Phase 5 — 最新完成 (2026-05-07)
+## Phase 6 — 最新完成 (2026-05-07)
+
+### 变更内容
+| # | 描述 | Commit |
+|---|------|--------|
+| 1 | report_service 清理死代码 + `__import__` → 正规导入 | `c832b59` |
+| 2 | report_service 测试补全 (76% → 98%, +16 tests) | `c832b59` |
+| 3 | Vite manualChunks 拆分 (vue-vendor/element-plus/echarts/utils) | `c832b59` |
+
+### 测试改进
+- **report_service.py**: 76% → **98%** coverage (仅4行未覆盖，均为边界异常分支)
+- **新增 16 个服务级测试**：客户收入/航线货量/利润分析/月度汇总/Excel导出/空数据边界
+- **总测试数**: 221 → **237** (+16)
+
+### 前端构建优化
+- Vite manualChunks: vue-vendor (113KB), element-plus (900KB), echarts (532KB), utils (58KB)
+- 各页面 chunk < 12KB，首屏加载可显著受益于 vendor 分离缓存
+- `chunkSizeWarningLimit` 调至 1000KB
+
+---
+
+## Phase 5 — 完成 (2026-05-07)
 
 ### 变更内容
 | # | 描述 | Commit |
@@ -110,6 +132,11 @@
 
 ## 变更记录
 
+### 2026-05-07 (Phase 6)
+- [report_service] 清理死代码(_date_filter/subquery) + __import__→正规导入 ✅ (commit c832b59)
+- [测试] report_service 76%→98%, +16 tests, 总计 237/237 pass ✅
+- [前端] Vite manualChunks 拆分: vue-vendor/element-plus/echarts/utils ✅
+
 ### 2026-05-07 (心跳自主推进)
 - [Phase 5] 费用模板前端 ✅ (commit c4d56ba)
 - [Phase 5] report_service N+1优化 + SQLite兼容修复 ✅ (commit 651ee5b)
@@ -141,4 +168,13 @@
 
 ---
 
-**项目总结：** FreightFlow ERP 已完成 Phase 0-5，达到可部署状态。核心功能闭环：认证→客户→订单→货运→发票→单证→报表→多租户→移动端。221/221 tests pass, 84% coverage。
+**项目总结：** FreightFlow ERP 已完成 Phase 0-6，达到可部署状态。核心功能闭环：认证→客户→订单→货运→发票→单证→报表→多租户→移动端。237/237 tests pass, report_service 98% coverage。
+
+### P1 — 建议上线前完成（更新）
+| # | 事项 | 说明 |
+|---|------|------|
+| 1 | ~~report_service 测试补全~~ | ✅ 已完成 (98%) |
+| 2 | ~~前端 chunk 拆分~~ | ✅ 已完成 |
+| 3 | tasks.py 测试补全 | 57% → 80%+ (新增的通知/信用额度检查) |
+| 4 | 前端 E2E 测试 | Playwright/Cypress 端到端覆盖 |
+| 5 | 租户邀请制注册 | 当前仅支持自助创建，需补邀请加入已有租户 |
