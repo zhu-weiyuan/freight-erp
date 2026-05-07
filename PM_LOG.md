@@ -63,6 +63,17 @@
 | E: 审计日志前端 | P2 | ✅ 审计模型/API/前端页面/权限控制 |
 | F: 测试补全 (≥60% coverage) | 贯穿 | ✅ 74% (+1pts), audit 92%, models 100% |
 
+## Phase 5 — 前端补全进行中 (2026-05-07)
+
+### P1: 费用模板前端 ✅ (commit c4d56ba)
+- `ChargeTemplateList.vue`: 完整 CRUD + 搜索/分类筛选 + 启停用切换
+- 应用模板对话框: 选择模板 → 预览费用明细 → 调用 API 生成发票行
+- `modules.ts`: 6 个新 API 函数 (list/create/update/delete/categories/apply)
+- 路由注册 `/charge-templates` + MainLayout "费用模板"菜单项 (PriceTag icon)
+- 前端构建验证: vite build 成功, ChargeTemplateList 12KB
+
+---
+
 ## Phase 4 — 质量提升 ✅ (2026-05-07)
 
 ### P0 修复
