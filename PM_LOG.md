@@ -3,7 +3,7 @@
 ## 项目概览
 - **技术栈：** FastAPI + SQLAlchemy + SQLite → PostgreSQL | Vue 3 + TS + Element Plus | Docker Compose
 - **路径：** `C:\Users\Administrator\.openclaw\workspace\freight-erp`
-- **分支：** master | **最新提交：** `525f078` (2026-05-07)
+- **分支：** master | **最新提交：** `455a80f` (2026-05-07)
 
 ---
 
@@ -19,10 +19,43 @@
 | Phase 4 | 质量提升 (Docker/WebSocket/lifespan/validators) | ✅ | 221 pass | 85% |
 | Phase 5 | 前端补全 (费用模板) + report_service优化 | ✅ | 221 pass | 84% |
 | Phase 6 | report_service清理+测试(76%→98%) + Vite chunk拆分 | ✅ | 237 pass | 98% |
+| Phase 7 | tasks.py覆盖(57%→87%) + 租户邀请系统 + 通知修复 | ✅ | 258 pass | 86% |
 
 ---
 
-## Phase 6 — 最新完成 (2026-05-07)
+## Phase 7 — 最新完成 (2026-05-07)
+
+### 变更内容
+| # | 描述 | Commit |
+|---|------|--------|
+| 1 | tasks.py 测试覆盖补全 (57% → 87%, +10 tests) | `525f078` |
+| 2 | 租户邀请系统 (TenantInvite 模型/Schema/API/前端) | `525f078` |
+| 3 | 通知系统修复: _fire_and_forget RuntimeError | `455a80f` |
+| 4 | 通知包装器测试 (10 tests, 覆盖所有 sync wrappers) | `455a80f` |
+
+### tasks.py 测试改进
+- **check_ship_schedule_warnings**: 3 新测试 (正常/空数据/已离港)
+- **check_credit_limit_warnings**: 3 新测试 (WARNING/EXCEEDED/未强制执行)
+- **覆盖率**: tasks.py 57% → **87%** (剩余 15 行为 Celery 懒加载和边界异常分支)
+
+### 租户邀请系统
+- TenantInvite 模型: token/email/role/status/expires_at/accepted_by
+- create_invite() / is_valid() 方法
+- API: POST/GET/PATCH invites + accept endpoint
+- Schema: TenantInviteCreate/TenantInviteRead/TenantInviteUpdate
+- 前端: InviteDialog.vue + TenantManagement.vue 集成
+- 测试: 5 tests (创建/过期/撤销/接受流程/token唯一性)
+
+### 通知修复
+- _fire_and_forget: asyncio.get_running_loop() 在 Python 3.10+ 无 loop 时抛 RuntimeError
+- 修复方案: try/except RuntimeError → fallback to None → asyncio.run()
+- 消除所有 RuntimeWarning: coroutine was never awaited
+
+### 总测试数: 248 → **258** (+10)
+
+---
+
+## Phase 6 — 完成 (2026-05-07)
 
 ### 变更内容
 | # | 描述 | Commit |
@@ -132,6 +165,11 @@
 
 ## 变更记录
 
+### 2026-05-07 (Phase 7 — 通知修复 + 测试补全)
+- [notifications] _fire_and_forget RuntimeError 修复 (Python 3.10+ 兼容) ✅ (commit 455a80f)
+- [测试] test_notifications.py 新增 10 tests (覆盖所有 sync wrappers) ✅
+- [测试] 248→258 pass, 86% coverage
+
 ### 2026-05-07 (P1 改进)
 - [tasks.py] 测试补全 57%→87%, +6 tests (ship_schedule_warnings + credit_limit_warnings) ✅ (commit 525f078)
 - [租户邀请] TenantInvite model + schemas + 4 API endpoints + 5 tests ✅ (commit 525f078)
@@ -182,7 +220,7 @@
 
 ---
 
-**项目总结：** FreightFlow ERP 已完成 Phase 0-6 + P1 改进，达到可部署状态。核心功能闭环：认证→客户→订单→货运→发票→单证→报表→多租户(含邀请制)→移动端。248/248 tests pass, 85% coverage。
+**项目总结：** FreightFlow ERP 已完成 Phase 0-7，达到可部署状态。核心功能闭环：认证→客户→订单→货运→发票→单证→报表→多租户(含邀请制)→移动端→实时通知。258/258 tests pass, 86% coverage。
 
 ### P1 — 建议上线前完成（更新）
 | # | 事项 | 说明 |
@@ -191,11 +229,12 @@
 | 2 | ~~前端 chunk 拆分~~ | ✅ 已完成 |
 | 3 | ~~tasks.py 测试补全~~ | ✅ 57% → 87% (+6 tests, commit 525f078) |
 | 4 | ~~租户邀请制注册~~ | ✅ TenantInvite model + API + 5 tests (commit 525f078) |
-| 5 | 前端 E2E 测试 | Playwright/Cypress 端到端覆盖 |
+| 5 | ~~通知系统 sync wrapper 修复~~ | ✅ _fire_and_forget RuntimeError fix + 10 tests (commit 455a80f) |
+| 6 | 前端 E2E 测试 | Playwright/Cypress 端到端覆盖 |
 
 ### P1 完成总结 (2026-05-07)
-- **总测试数**: 237 → **248** (+11)
-- **总覆盖率**: 84% → **85%**
+- **总测试数**: 237 → **258** (+21)
+- **总覆盖率**: 84% → **86%**
 - **tasks.py**: 57% → **87%** (剩余未覆盖均为 Celery 专用代码)
 - **租户邀请系统**: TenantInvite model + InviteCreate/Accept/Response schemas + 4 API endpoints
   - `POST /api/v1/tenants/{id}/invites` — 创建邀请
