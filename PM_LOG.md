@@ -3,7 +3,7 @@
 ## 项目概览
 - **技术栈：** FastAPI + SQLAlchemy + SQLite → PostgreSQL | Vue 3 + TS + Element Plus | Docker Compose
 - **路径：** `C:\Users\Administrator\.openclaw\workspace\freight-erp`
-- **分支：** master | **最新提交：** `5c14337` (2026-05-07)
+- **分支：** master | **最新提交：** `74a6651` (2026-05-07)
 
 ---
 
@@ -241,7 +241,9 @@
 
 ---
 
-**项目总结：** FreightFlow ERP 已完成 Phase 0-8，达到可部署状态。核心功能闭环：认证→客户→订单→货运→发票→单证→报表→多租户(含邀请制)→移动端→实时通知。278/278 tests pass, 87% coverage。
+**项目总结：** FreightFlow ERP 已完成 Phase 0-8，达到可部署状态。核心功能闭环：认证→客户→订单→货运→发票→单证→报表→多租户(含邀请制)→移动端→实时通知。299/299 tests pass, 87% coverage。
+
+**剩余事项：** P1-6 前端 E2E 测试（需 Playwright/Cypress 浏览器环境）
 
 ### P1 — 建议上线前完成（更新）
 | # | 事项 | 说明 |

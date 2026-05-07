@@ -31,18 +31,27 @@ app.config.errorHandler = (err, instance, info) => {
 
 app.mount('#app')
 
-// ─── Service Worker Registration (PWA) ──────────────────────
-// Disabled in dev to avoid HMR conflicts
-if (import.meta.env.PROD && 'serviceWorker' in navigator) {
-  window.addEventListener('load', () => {
-    navigator.serviceWorker.register('/sw.js').then(
-      (registration) => {
-        console.log('[SW] Registered:', registration.scope)
-        setInterval(() => registration.update(), 60_000)
-      },
-      (err) => {
-        console.warn('[SW] Registration failed:', err)
-      },
-    )
-  })
+// ─── Service Worker: unregister in dev, register in prod ────
+if ('serviceWorker' in navigator) {
+  if (import.meta.env.DEV) {
+    // Force unregister stale SW in dev mode
+    navigator.serviceWorker.getRegistrations().then((registrations) => {
+      registrations.forEach((reg) => {
+        console.log('[SW] Unregistering stale SW in dev:', reg.scope)
+        reg.unregister()
+      })
+    })
+  } else {
+    window.addEventListener('load', () => {
+      navigator.serviceWorker.register('/sw.js').then(
+        (registration) => {
+          console.log('[SW] Registered:', registration.scope)
+          setInterval(() => registration.update(), 60_000)
+        },
+        (err) => {
+          console.warn('[SW] Registration failed:', err)
+        },
+      )
+    })
+  }
 }

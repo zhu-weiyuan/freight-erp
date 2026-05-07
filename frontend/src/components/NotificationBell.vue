@@ -1,9 +1,9 @@
 <template>
   <div class="notification-bell">
-    <el-badge :value="unreadCount" :hidden="unreadCount === 0" :max="99">
-      <el-icon class="bell-icon" @click="showPanel = !showPanel">
-        <Bell />
-      </el-icon>
+    <el-badge :value="unreadCount" :hidden="unreadCount === 0" :max="99" class="bell-badge">
+      <span class="bell-btn" @click="showPanel = !showPanel">
+        <el-icon><Bell /></el-icon>
+      </span>
     </el-badge>
 
     <!-- Status indicator -->
@@ -135,13 +135,19 @@ onUnmounted(() => {
   gap: 8px;
 }
 
-.bell-icon {
-  font-size: 20px;
+.bell-badge {
+  display: inline-block;
+}
+.bell-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   cursor: pointer;
   color: #606266;
   transition: color 0.2s;
+  font-size: 20px;
 }
-.bell-icon:hover {
+.bell-btn:hover {
   color: #409eff;
 }
 
