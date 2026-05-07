@@ -26,11 +26,11 @@ const route = useRoute()
 const isVisible = ref(false)
 
 const tabs = [
-  { path: '/dashboard', label: '首页', icon: 'Odometer' },
-  { path: '/orders', label: '订单', icon: 'List' },
-  { path: '/shipments', label: '货运', icon: 'Van' },
-  { path: '/reports', label: '报表', icon: 'DataAnalysis' },
-  { path: '/customers', label: '客户', icon: 'User' },
+  { path: '/dashboard', label: '首页', icon: Odometer },
+  { path: '/orders', label: '订单', icon: List },
+  { path: '/shipments', label: '货运', icon: Van },
+  { path: '/reports', label: '报表', icon: DataAnalysis },
+  { path: '/customers', label: '客户', icon: User },
 ]
 
 const isActive = (path: string) => {

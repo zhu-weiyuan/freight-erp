@@ -129,23 +129,23 @@
         <el-divider content-position="left">费用明细</el-divider>
         <el-table :data="form.lines" size="small">
           <el-table-column prop="description" label="描述" min-width="200">
-            <template #default="{ row, $index }">
+            <template #default="{ $index }">
               <el-input v-model="form.lines[$index].description" size="small" />
             </template>
           </el-table-column>
           <el-table-column prop="quantity" label="数量" width="100">
-            <template #default="{ row, $index }">
+            <template #default="{ $index }">
               <el-input-number v-model="form.lines[$index].quantity" :min="0" size="small" />
             </template>
           </el-table-column>
           <el-table-column prop="unitPrice" label="单价" width="120">
-            <template #default="{ row, $index }">
+            <template #default="{ $index }">
               <el-input-number v-model="form.lines[$index].unitPrice" :min="0" size="small" />
             </template>
           </el-table-column>
           <el-table-column prop="amount" label="金额" width="120">
-            <template #default="{ row }">
-              {{ (row.quantity * row.unitPrice).toFixed(2) }}
+            <template #default="{ $index }">
+              {{ (form.lines[$index].quantity * form.lines[$index].unitPrice).toFixed(2) }}
             </template>
           </el-table-column>
           <el-table-column label="操作" width="80">
@@ -235,8 +235,9 @@ const statusTypeMap: Record<string, string> = {
 }
 const statusLabel = (s: string) => statusMap[s] || s
 const statusType = (s: string) => statusTypeMap[s] || 'info'
-const formatDate = (d?: string) => d ? new Date(d).toLocaleDateString('zh-CN') : '-'
-const isOverdue = (d?: string, status?: string) => status === 'overdue'
+const formatDate = (d: string | undefined) => d ? new Date(d).toLocaleDateString('zh-CN') : '-'
+// eslint-disable-next-line @typescript-eslint/no-unused-vars
+const isOverdue = (_d?: string, status?: string) => status === 'overdue'
 
 // 数据
 const invoices = ref<any[]>([])

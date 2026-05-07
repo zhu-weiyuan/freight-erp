@@ -73,7 +73,7 @@ const reports = [
     type: 'customer_revenue',
     title: '客户收入分析',
     desc: '按客户维度统计订单数、应收总额、已收金额、应付成本、利润',
-    icon: 'DataAnalysis',
+    icon: DataAnalysis,
     color: '#409eff',
   },
   {
@@ -81,7 +81,7 @@ const reports = [
     type: 'route_volume',
     title: '航线货量分析',
     desc: '按航线维度统计订单数、集装箱数、总重量、总体积、总收入',
-    icon: 'TrendCharts',
+    icon: TrendCharts,
     color: '#67c23a',
   },
   {
@@ -89,7 +89,7 @@ const reports = [
     type: 'profit_analysis',
     title: '利润分析',
     desc: '多维度利润分析：客户/航线/订单/月度，计算应收、应付、毛利、利润率',
-    icon: 'Money',
+    icon: Money,
     color: '#e6a23c',
   },
   {
@@ -97,7 +97,7 @@ const reports = [
     type: 'monthly_summary',
     title: '月度业务汇总',
     desc: '按月统计订单数、应收、应付、利润、利润率趋势',
-    icon: 'Notebook',
+    icon: Notebook,
     color: '#909399',
   },
 ]

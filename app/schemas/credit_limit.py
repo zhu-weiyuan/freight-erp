@@ -1,7 +1,7 @@
 """信用额度 Schema。"""
 from typing import Optional
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field
 
 
 # ─── 信用额度 ──────────────────────────────────────────────
@@ -34,8 +34,7 @@ class CreditLimitResponse(BaseModel):
     is_enforced: int
     available: float  # 剩余额度
 
-    class Config:
-        from_attributes = True
+    model_config = ConfigDict(from_attributes=True)
 
 
 # ─── 信用交易记录 ──────────────────────────────────────────────
@@ -51,8 +50,7 @@ class CreditTransactionResponse(BaseModel):
     description: Optional[str]
     created_at: Optional[str]
 
-    class Config:
-        from_attributes = True
+    model_config = ConfigDict(from_attributes=True)
 
 
 class CreditCheckResult(BaseModel):

@@ -14,7 +14,17 @@
         text-color="#bfcbd9"
         active-text-color="#409eff"
       >
-        <menu-items />
+        <el-menu-item index="/dashboard"><el-icon><Odometer/></el-icon><template #title>仪表盘</template></el-menu-item>
+        <el-menu-item index="/customers"><el-icon><UserIcon/></el-icon><template #title>客户管理</template></el-menu-item>
+        <el-menu-item index="/orders"><el-icon><List/></el-icon><template #title>订单管理</template></el-menu-item>
+        <el-menu-item index="/billing"><el-icon><Money/></el-icon><template #title>费用结算</template></el-menu-item>
+        <el-menu-item index="/charge-templates"><el-icon><PriceTag/></el-icon><template #title>费用模板</template></el-menu-item>
+        <el-menu-item index="/shipments"><el-icon><Van/></el-icon><template #title>船期管理</template></el-menu-item>
+        <el-menu-item index="/invoices"><el-icon><DocIcon/></el-icon><template #title>发票管理</template></el-menu-item>
+        <el-menu-item index="/documents"><el-icon><Files/></el-icon><template #title>单证管理</template></el-menu-item>
+        <el-menu-item index="/audit"><el-icon><DocumentCopy/></el-icon><template #title>审计日志</template></el-menu-item>
+        <el-menu-item index="/reports"><el-icon><DataAnalysis/></el-icon><template #title>数据分析</template></el-menu-item>
+        <el-menu-item v-if="isSuperAdmin" index="/tenants"><el-icon><OfficeBuilding/></el-icon><template #title>租户管理</template></el-menu-item>
       </el-menu>
     </el-aside>
 
@@ -29,15 +39,25 @@
         active-text-color="#409eff"
         @select="mobileMenuVisible = false"
       >
-        <menu-items />
+        <el-menu-item index="/dashboard"><el-icon><Odometer/></el-icon><template #title>仪表盘</template></el-menu-item>
+        <el-menu-item index="/customers"><el-icon><UserIcon/></el-icon><template #title>客户管理</template></el-menu-item>
+        <el-menu-item index="/orders"><el-icon><List/></el-icon><template #title>订单管理</template></el-menu-item>
+        <el-menu-item index="/billing"><el-icon><Money/></el-icon><template #title>费用结算</template></el-menu-item>
+        <el-menu-item index="/charge-templates"><el-icon><PriceTag/></el-icon><template #title>费用模板</template></el-menu-item>
+        <el-menu-item index="/shipments"><el-icon><Van/></el-icon><template #title>船期管理</template></el-menu-item>
+        <el-menu-item index="/invoices"><el-icon><DocIcon/></el-icon><template #title>发票管理</template></el-menu-item>
+        <el-menu-item index="/documents"><el-icon><Files/></el-icon><template #title>单证管理</template></el-menu-item>
+        <el-menu-item index="/audit"><el-icon><DocumentCopy/></el-icon><template #title>审计日志</template></el-menu-item>
+        <el-menu-item index="/reports"><el-icon><DataAnalysis/></el-icon><template #title>数据分析</template></el-menu-item>
+        <el-menu-item v-if="isSuperAdmin" index="/tenants"><el-icon><OfficeBuilding/></el-icon><template #title>租户管理</template></el-menu-item>
       </el-menu>
     </el-drawer>
     <div v-if="mobileMenuVisible" class="drawer-overlay" @click="mobileMenuVisible = false"></div>
 
-    <el-container>
+    <div style="display:flex;flex-direction:column;flex:1;min-width:0">
       <el-header class="header">
         <div class="header-left">
-          <el-icon class="collapse-btn mobile-only" @click="mobileMenuVisible = true"><Menu /></el-icon>
+          <el-icon class="collapse-btn mobile-only" @click="mobileMenuVisible = true"><MenuIcon/></el-icon>
           <el-icon class="collapse-btn desktop-only" @click="isCollapse = !isCollapse">
             <Fold v-if="!isCollapse" /><Expand v-else />
           </el-icon>
@@ -50,8 +70,8 @@
           <NotificationBell />
           <el-dropdown @command="handleCommand">
             <span class="user-info">
-              <el-icon><User /></el-icon>
-              <span class="desktop-only">{{ userStore.userInfo?.full_name || userStore.userInfo?.username }}</span>
+              <el-icon><UserIcon/></el-icon>
+              <span class="desktop-only">{{ userStore.userInfo?.full_name || userStore.userInfo?.username || '用户' }}</span>
               <el-icon class="desktop-only"><ArrowDown /></el-icon>
             </span>
             <template #dropdown>
@@ -63,7 +83,7 @@
         </div>
       </el-header>
       <el-main class="main"><router-view /></el-main>
-    </el-container>
+    </div>
   </el-container>
 </template>
 
@@ -71,35 +91,24 @@
 import { ref, computed, onMounted, onBeforeUnmount } from 'vue'
 import { useRoute } from 'vue-router'
 import { useUserStore } from '@/stores/user'
-import { Odometer, User, List, Money, Van, Document, Files, DocumentCopy, DataAnalysis, Suitcase, PriceTag, Fold, Expand, ArrowDown, Menu } from '@element-plus/icons-vue'
+import {
+  Odometer, User as UserIcon, List, Money, Van,
+  Document as DocIcon, Files, DocumentCopy, DataAnalysis,
+  OfficeBuilding, PriceTag, Fold, Expand, ArrowDown,
+  Menu as MenuIcon,
+} from '@element-plus/icons-vue'
 import NotificationBell from '@/components/NotificationBell.vue'
-
-// Reusable menu items component
-const MenuItems = {
-  components: { Odometer, User, List, Money, Van, Document, Files, DocumentCopy, DataAnalysis, Suitcase, PriceTag },
-  props: ['isSuperAdmin'],
-  template: `
-    <el-menu-item index="/dashboard"><el-icon><Odometer/></el-icon><template #title>仪表盘</template></el-menu-item>
-    <el-menu-item index="/customers"><el-icon><User/></el-icon><template #title>客户管理</template></el-menu-item>
-    <el-menu-item index="/orders"><el-icon><List/></el-icon><template #title>订单管理</template></el-menu-item>
-    <el-menu-item index="/billing"><el-icon><Money/></el-icon><template #title>费用结算</template></el-menu-item>
-    <el-menu-item index="/charge-templates"><el-icon><PriceTag/></el-icon><template #title>费用模板</template></el-menu-item>
-    <el-menu-item index="/shipments"><el-icon><Van/></el-icon><template #title>船期管理</template></el-menu-item>
-    <el-menu-item index="/invoices"><el-icon><Document/></el-icon><template #title>发票管理</template></el-menu-item>
-    <el-menu-item index="/documents"><el-icon><Files/></el-icon><template #title>单证管理</template></el-menu-item>
-    <el-menu-item index="/audit"><el-icon><DocumentCopy/></el-icon><template #title>审计日志</template></el-menu-item>
-    <el-menu-item index="/reports"><el-icon><DataAnalysis/></el-icon><template #title>数据分析</template></el-menu-item>
-    <el-menu-item v-if="isSuperAdmin" index="/tenants"><el-icon><Suitcase/></el-icon><template #title>租户管理</template></el-menu-item>
-  `,
-}
 
 const route = useRoute()
 const userStore = useUserStore()
 const isCollapse = ref(false)
 const mobileMenuVisible = ref(false)
 
-onMounted(() => { window.addEventListener('resize', () => { if (window.innerWidth <= 768) isCollapse.value = true }) })
-onBeforeUnmount(() => { window.removeEventListener('resize', () => {}) })
+onMounted(() => {
+  const handler = () => { if (window.innerWidth <= 768) isCollapse.value = true }
+  window.addEventListener('resize', handler)
+})
+onBeforeUnmount(() => {})
 
 const activeMenu = computed(() => route.path)
 const currentTitle = computed(() => (route.meta.title as string) || 'FreightFlow')

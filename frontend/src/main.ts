@@ -7,6 +7,7 @@ import zhCn from 'element-plus/es/locale/lang/zh-cn'
 import '@/assets/mobile.css'
 
 import App from './App.vue'
+import { RouterView, RouterLink } from 'vue-router'
 import router from './router'
 
 const app = createApp(App)
@@ -14,6 +15,10 @@ const app = createApp(App)
 app.use(createPinia())
 app.use(router)
 app.use(ElementPlus, { locale: zhCn })
+
+// Explicitly register router components
+app.component('RouterView', RouterView)
+app.component('RouterLink', RouterLink)
 
 app.mount('#app')
 

@@ -32,7 +32,7 @@
         <el-table-column prop="consignee_name" label="收货人" min-width="120" />
         <el-table-column prop="transport_mode" label="运输方式" width="80">
           <template #default="{ row }">
-            {{ { sea: '海运', air: '空运', rail: '铁路', truck: '陆运' }[row.transport_mode] || row.transport_mode }}
+            {{ ({ sea: '海运', air: '空运', rail: '铁路', truck: '陆运' } as Record<string, string>)[row.transport_mode] || row.transport_mode }}
           </template>
         </el-table-column>
         <el-table-column prop="port_of_loading" label="起运港" width="80" />

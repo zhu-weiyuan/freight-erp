@@ -43,5 +43,5 @@ def get_db() -> Session:
 def init_db():
     """Create all tables."""
     # Import all models so they're registered with Base.metadata
-    from .models import user, customer, order, shipment, invoice  # noqa: F401
+    from .models import tenant, user, customer, order, shipment, invoice, document, audit, report, charge_template, exchange_rate, credit_limit  # noqa: F401
     Base.metadata.create_all(bind=engine)

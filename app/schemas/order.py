@@ -1,7 +1,7 @@
 """订单管理 Pydantic 模型。"""
 from datetime import datetime, date
 from typing import Optional, List
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field
 
 from ..models.order import OrderStatus, TransportMode, TradeTerm
 
@@ -31,8 +31,7 @@ class OrderItemResponse(BaseModel):
     package_type: Optional[str] = None
     package_count: Optional[int] = None
 
-    class Config:
-        from_attributes = True
+    model_config = ConfigDict(from_attributes=True)
 
 
 class OrderBase(BaseModel):
@@ -102,8 +101,7 @@ class OrderResponse(OrderBase):
     updated_at: datetime
     items: List[OrderItemResponse] = []
 
-    class Config:
-        from_attributes = True
+    model_config = ConfigDict(from_attributes=True)
 
 
 class OrderListResponse(BaseModel):
@@ -123,5 +121,4 @@ class OrderListResponse(BaseModel):
     total_freight: float = 0
     created_at: datetime
 
-    class Config:
-        from_attributes = True
+    model_config = ConfigDict(from_attributes=True)

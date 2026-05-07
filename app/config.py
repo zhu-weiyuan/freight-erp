@@ -24,8 +24,9 @@ class Settings(BaseSettings):
     # Business
     DEFAULT_TAX_RATE: float = 0.06  # 6% VAT
     
-    class Config:
-        env_file = ".env"
+    model_config = {
+        'env_file': '.env',
+    }
 
     @property
     def is_production(self) -> bool:

@@ -63,14 +63,14 @@
         <el-table-column prop="username" label="操作用户" width="120" />
         <el-table-column prop="action" label="操作" width="100">
           <template #default="{ row }">
-            <el-tag :type="actionTagType(row.action)" size="small">
-              {{ actionLabel(row.action) }}
+            <el-tag :type="actionTagType[row.action] || ''" size="small">
+              {{ actionLabel[row.action] || row.action }}
             </el-tag>
           </template>
         </el-table-column>
         <el-table-column prop="resource_type" label="资源类型" width="100">
           <template #default="{ row }">
-            <el-tag size="small">{{ resourceLabel(row.resource_type) }}</el-tag>
+            <el-tag size="small">{{ resourceLabel[row.resource_type] || row.resource_type }}</el-tag>
           </template>
         </el-table-column>
         <el-table-column prop="resource_id" label="资源ID" width="90" />

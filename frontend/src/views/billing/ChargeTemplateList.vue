@@ -6,6 +6,7 @@
           <span>费用模板管理</span>
           <div>
             <el-button @click="loadCategories">刷新分类</el-button>
+            <el-button @click="openApplyDialog">应用模板</el-button>
             <el-button type="primary" @click="showAddDialog">新建模板</el-button>
           </div>
         </div>

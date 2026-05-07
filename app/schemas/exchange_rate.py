@@ -2,7 +2,7 @@
 from datetime import date, datetime
 from typing import Optional, Union
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field
 
 
 # ─── 币种 ──────────────────────────────────────────────
@@ -30,8 +30,7 @@ class CurrencyResponse(BaseModel):
     is_active: int
     is_base: int
 
-    class Config:
-        from_attributes = True
+    model_config = ConfigDict(from_attributes=True)
 
 
 # ─── 汇率 ──────────────────────────────────────────────
@@ -62,8 +61,7 @@ class ExchangeRateResponse(BaseModel):
     source_url: Optional[str]
     created_at: Optional[Union[str, datetime]]
 
-    class Config:
-        from_attributes = True
+    model_config = ConfigDict(from_attributes=True)
 
 
 class ExchangeRateListResponse(BaseModel):

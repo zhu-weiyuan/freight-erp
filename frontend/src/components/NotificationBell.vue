@@ -62,16 +62,14 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, onMounted, onUnmounted, nextTick } from 'vue'
+import { ref, computed, onMounted, onUnmounted } from 'vue'
 import { useWebSocket } from '@/composables/useWebSocket'
 import {
   Bell, ChatDotRound, Close,
-  Box, Money, Van, Document, InfoFilled,
 } from '@element-plus/icons-vue'
 import { ElMessage } from 'element-plus'
 
 const showPanel = ref(false)
-const panelBodyRef = ref<HTMLElement | null>(null)
 
 const {
   status,

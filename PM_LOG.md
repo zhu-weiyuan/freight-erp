@@ -142,6 +142,15 @@
 - [Phase 5] report_service N+1优化 + SQLite兼容修复 ✅ (commit 651ee5b)
 - [测试] 221/221 pass, 84% coverage
 
+### 2026-05-07 (诊断)
+- [全面诊断] 237/237 tests pass, 前端构建失败(vue-tsc版本不兼容)
+- [P0] vue-tsc ^1.8 与 Vue 3.5+TS 5.5+ 不兼容 → 升级 ^2.0
+- [P0] Alembic revision 不匹配('001_initial' vs '001_initial_baseline')
+- [P0] 前端 router-view 不渲染(SW缓存 + 未显式注册全局组件)
+- [P1] main.py 同时使用 on_event 和 lifespan
+- [P1] 18 处未使用导入, 22 个 Pydantic v2 废弃警告
+- [输出] DIAGNOSTIC_REPORT.md — 详细问题清单，直接派给小朱
+
 ### 2026-05-07 (Phase 4)
 - [P0] Docker asyncpg修复 / --reload移除 / WebSocket死连接清理 ✅ (commit a20b946)
 - [P1] lifespan替换on_event / 健康检查增强 ✅

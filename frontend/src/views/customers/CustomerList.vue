@@ -22,7 +22,7 @@
         <el-table-column prop="name" label="公司名称" min-width="200" />
         <el-table-column prop="customer_type" label="类型" width="100">
           <template #default="{ row }">
-            {{ { shipper: '发货人', consignee: '收货人', both: '两者' }[row.customer_type] || row.customer_type }}
+            {{ ({ shipper: '发货人', consignee: '收货人', both: '两者' } as Record<string, string>)[row.customer_type] || row.customer_type }}
           </template>
         </el-table-column>
         <el-table-column prop="country" label="国家" width="100" />
