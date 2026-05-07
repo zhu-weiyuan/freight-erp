@@ -4,6 +4,7 @@ Celery is lazily initialized so the module can be imported in test environments
 where Celery (and Redis) are not installed.  Call `ensure_celery()` to get the
 app instance; the task functions work regardless.
 """
+from datetime import datetime
 import os
 from typing import Optional
 
@@ -33,11 +34,19 @@ def _lazy_celery():
         beat_schedule={
             "check-overdue-invoices": {
                 "task": "app.tasks.check_overdue_invoices",
-                "schedule": 86400,
+                "schedule": 86400,  # Every 24h
             },
             "check-upcoming-cutoffs": {
                 "task": "app.tasks.check_upcoming_cutoffs",
-                "schedule": 21600,
+                "schedule": 21600,  # Every 6h
+            },
+            "check-ship-schedule-warnings": {
+                "task": "app.tasks.check_ship_schedule_warnings",
+                "schedule": 21600,  # Every 6h
+            },
+            "check-credit-limit-warnings": {
+                "task": "app.tasks.check_credit_limit_warnings",
+                "schedule": 43200,  # Every 12h
             },
         },
     )
@@ -66,17 +75,140 @@ def _check_overdue_invoices_impl():
         db.close()
 
 
-def _check_upcoming_cutoffs_impl():
-    """Core logic — decoupled from Celery so it can be called directly."""
+def _check_upcoming_cutoffs_impl(hours: int = 48) -> list[dict]:
+    """Core logic — check vessel schedules with upcoming cut-off times.
+    
+    Returns list of cutoff info dicts for notification purposes.
+    """
+    from datetime import timedelta
     from app.database import SessionLocal
-    from app.services.shipment_service import ShipmentService
+    from app.models.shipment import VesselSchedule
+    from app.models.order import Order
+    from app.core.tenant import tenant_aware_query
 
     db = SessionLocal()
     try:
-        service = ShipmentService(db)
-        cutoffs = service.get_upcoming_cutoffs(hours=48)
-        print(f"[task] {len(cutoffs)} upcoming cut-offs in 48h")
-        return len(cutoffs)
+        cutoff = datetime.utcnow() + timedelta(hours=hours)
+        schedules = (
+            db.query(VesselSchedule)
+            .filter(
+                VesselSchedule.status == "active",
+                VesselSchedule.cut_off_date != None,
+                VesselSchedule.cut_off_date <= cutoff,
+                VesselSchedule.cut_off_date >= datetime.utcnow(),
+            )
+            .order_by(VesselSchedule.cut_off_date.asc())
+            .all()
+        )
+        results = []
+        for s in schedules:
+            hours_left = (s.cut_off_date - datetime.utcnow()).total_seconds() / 3600
+            # Find affected orders
+            affected_orders = (
+                db.query(Order)
+                .filter(
+                    Order.port_of_loading == s.port_of_loading,
+                    Order.port_of_discharge == s.port_of_discharge,
+                    Order.status.in_(["pending", "booking", "booked", "pickup_scheduled"]),
+                )
+                .all()
+            )
+            results.append({
+                "schedule_id": s.id,
+                "carrier": s.carrier,
+                "vessel_name": s.vessel_name,
+                "voyage_no": s.voyage_no,
+                "route": f"{s.port_of_loading}/{s.port_of_discharge}",
+                "cutoff_time": s.cut_off_date.isoformat(),
+                "hours_left": round(hours_left, 1),
+                "affected_order_count": len(affected_orders),
+                "affected_orders": [o.order_no for o in affected_orders],
+            })
+        print(f"[task] {len(results)} upcoming cut-offs in {hours}h")
+        return results
+    finally:
+        db.close()
+
+
+def _check_ship_schedule_warnings_impl(hours: int = 72) -> list[dict]:
+    """Core logic — check orders with approaching ETD (Estimated Time of Departure).
+    
+    Returns list of warning info dicts for notification purposes.
+    """
+    from datetime import timedelta
+    from app.database import SessionLocal
+    from app.models.order import Order, OrderStatus
+    from app.core.tenant import tenant_aware_query
+
+    db = SessionLocal()
+    try:
+        deadline = datetime.utcnow() + timedelta(hours=hours)
+        # Find orders with ETD within the warning window that haven't departed yet
+        orders = (
+            db.query(Order)
+            .filter(
+                Order.etd != None,
+                Order.actual_departure == None,  # Not yet departed
+                Order.status.in_([OrderStatus.BOOKED, OrderStatus.PICKUP_SCHEDULED, 
+                                  OrderStatus.CUSTOMS_DECLARED]),
+                Order.etd <= deadline,
+                Order.etd >= datetime.utcnow(),
+            )
+            .order_by(Order.etd.asc())
+            .all()
+        )
+        results = []
+        for o in orders:
+            hours_left = (o.etd - datetime.utcnow()).total_seconds() / 3600
+            results.append({
+                "order_id": o.id,
+                "order_no": o.order_no,
+                "status": o.status.value if o.status else None,
+                "etd": o.etd.isoformat(),
+                "hours_left": round(hours_left, 1),
+                "route": f"{o.port_of_loading}/{o.port_of_discharge}",
+                "sales_person_id": o.sales_person_id,
+            })
+        print(f"[task] {len(results)} orders with ETD within {hours}h")
+        return results
+    finally:
+        db.close()
+
+
+def _check_credit_limit_warnings_impl() -> list[dict]:
+    """Core logic — check customers approaching credit limit thresholds."""
+    from app.database import SessionLocal
+    from app.models.credit_limit import CreditLimit, CreditStatus
+    from app.models.customer import Customer
+    from app.core.tenant import tenant_aware_query
+
+    db = SessionLocal()
+    try:
+        # Find customers at warning or exceeded status
+        warnings = (
+            db.query(CreditLimit)
+            .filter(
+                CreditLimit.status.in_([CreditStatus.WARNING, CreditStatus.EXCEEDED]),
+                CreditLimit.is_enforced == 1,
+            )
+            .all()
+        )
+        results = []
+        for cl in warnings:
+            customer = db.query(Customer).filter(Customer.id == cl.customer_id).first()
+            if customer:
+                usage_pct = (cl.current_usage / cl.credit_limit * 100) if cl.credit_limit > 0 else 0
+                results.append({
+                    "customer_id": customer.id,
+                    "customer_name": customer.name,
+                    "credit_limit": cl.credit_limit,
+                    "current_usage": cl.current_usage,
+                    "usage_pct": round(usage_pct, 1),
+                    "status": cl.status.value if cl.status else None,
+                    "currency": cl.currency,
+                })
+        print(f"[task] {len(results)} credit limit warnings")
+        return results
     finally:
         db.close()
 
@@ -94,9 +226,19 @@ def check_overdue_invoices():
     return _check_overdue_invoices_impl()
 
 
-def check_upcoming_cutoffs():
-    """检查即将截关的船期并发送通知。"""
-    return _check_upcoming_cutoffs_impl()
+def check_upcoming_cutoffs(hours: int = 48) -> list[dict]:
+    """检查即将截关的船期并返回预警信息。"""
+    return _check_upcoming_cutoffs_impl(hours)
+
+
+def check_ship_schedule_warnings(hours: int = 72) -> list[dict]:
+    """检查即将到港/离港的订单并发出船期预警。"""
+    return _check_ship_schedule_warnings_impl(hours)
+
+
+def check_credit_limit_warnings() -> list[dict]:
+    """检查信用额度预警。"""
+    return _check_credit_limit_warnings_impl()
 
 
 def generate_report(report_type: str, params: dict = None):

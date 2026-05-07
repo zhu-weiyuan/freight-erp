@@ -2,10 +2,14 @@
 from datetime import date, datetime
 from typing import Dict, List, Optional
 
+from datetime import date as date_type
+from typing import Dict, List, Optional
+
 from sqlalchemy import desc
 from sqlalchemy.orm import Session
 
 from ..models.exchange_rate import ExchangeRate, Currency
+from ..core.tenant import tenant_aware_query, inject_tenant_on_create
 
 
 class ExchangeRateService:
@@ -17,13 +21,17 @@ class ExchangeRateService:
     # ─── 币种 CRUD ──────────────────────────────────
 
     def list_currencies(self, is_active: bool = True) -> List[Currency]:
-        query = self.db.query(Currency)
+        query = tenant_aware_query(self.db, Currency)
         if is_active:
             query = query.filter(Currency.is_active == 1)
         return query.order_by(Currency.code).all()
 
     def get_currency(self, code: str) -> Optional[Currency]:
-        return self.db.query(Currency).filter(Currency.code == code.upper()).first()
+        return (
+            tenant_aware_query(self.db, Currency)
+            .filter(Currency.code == code.upper())
+            .first()
+        )
 
     def create_currency(self, data: dict) -> Currency:
         currency = Currency(**data)
@@ -79,7 +87,7 @@ class ExchangeRateService:
         skip: int = 0,
         limit: int = 50,
     ) -> dict:
-        query = self.db.query(ExchangeRate)
+        query = tenant_aware_query(self.db, ExchangeRate)
         if base_currency:
             query = query.filter(ExchangeRate.base_currency == base_currency.upper())
         if target_currency:
@@ -97,7 +105,7 @@ class ExchangeRateService:
     def get_latest_rate(self, base: str, target: str) -> Optional[ExchangeRate]:
         """获取某货币对的最新汇率。"""
         return (
-            self.db.query(ExchangeRate)
+            tenant_aware_query(self.db, ExchangeRate)
             .filter(
                 ExchangeRate.base_currency == base.upper(),
                 ExchangeRate.target_currency == target.upper(),
@@ -106,11 +114,11 @@ class ExchangeRateService:
             .first()
         )
 
-    def get_rate_on_date(self, base: str, target: str, on_date: date) -> Optional[ExchangeRate]:
+    def get_rate_on_date(self, base: str, target: str, on_date: date_type) -> Optional[ExchangeRate]:
         """获取指定日期的汇率（精确匹配或最近的前一个日期）。"""
         # 先尝试精确匹配
         rate = (
-            self.db.query(ExchangeRate)
+            tenant_aware_query(self.db, ExchangeRate)
             .filter(
                 ExchangeRate.base_currency == base.upper(),
                 ExchangeRate.target_currency == target.upper(),
@@ -123,7 +131,7 @@ class ExchangeRateService:
 
         # 找不到精确匹配，取最近的前一个日期
         rate = (
-            self.db.query(ExchangeRate)
+            tenant_aware_query(self.db, ExchangeRate)
             .filter(
                 ExchangeRate.base_currency == base.upper(),
                 ExchangeRate.target_currency == target.upper(),
@@ -137,13 +145,18 @@ class ExchangeRateService:
     def create_rate(self, data: dict) -> ExchangeRate:
         """创建汇率记录。"""
         rate = ExchangeRate(**data)
+        inject_tenant_on_create(rate)
         self.db.add(rate)
         self.db.commit()
         self.db.refresh(rate)
         return rate
 
     def update_rate(self, rate_id: int, data: dict) -> Optional[ExchangeRate]:
-        rate = self.db.query(ExchangeRate).filter(ExchangeRate.id == rate_id).first()
+        rate = (
+            tenant_aware_query(self.db, ExchangeRate)
+            .filter(ExchangeRate.id == rate_id)
+            .first()
+        )
         if not rate:
             return None
         for key, value in data.items():
@@ -153,7 +166,11 @@ class ExchangeRateService:
         return rate
 
     def delete_rate(self, rate_id: int) -> bool:
-        rate = self.db.query(ExchangeRate).filter(ExchangeRate.id == rate_id).first()
+        rate = (
+            tenant_aware_query(self.db, ExchangeRate)
+            .filter(ExchangeRate.id == rate_id)
+            .first()
+        )
         if not rate:
             return False
         self.db.delete(rate)
@@ -221,7 +238,11 @@ class ExchangeRateService:
         raise ValueError(f"No exchange rate found for {from_c} → {to_c}")
 
     def _get_base_currency(self) -> Optional[str]:
-        base = self.db.query(Currency).filter(Currency.is_base == 1).first()
+        base = (
+            tenant_aware_query(self.db, Currency)
+            .filter(Currency.is_base == 1)
+            .first()
+        )
         return base.code if base else "USD"
 
     # ─── 批量转换（用于报表） ──────────────────────

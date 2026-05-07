@@ -6,8 +6,8 @@ class Settings(BaseSettings):
     APP_NAME: str = "FreightFlow ERP"
     DEBUG: bool = True
 
-    # CORS (comma-separated origins, empty = allow all for dev)
-    ALLOWED_ORIGINS: str = ""
+    # CORS (comma-separated origins; defaults to localhost for dev safety)
+    ALLOWED_ORIGINS: str = "http://localhost:3000"
 
     # Database (use sqlite:///:memory: for tests via env var)
     DATABASE_URL: str = "sqlite:///./freightflow.db"

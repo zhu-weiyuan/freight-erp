@@ -63,6 +63,66 @@ async def notify_document_generated(doc_no: str, doc_type: str, user_id: Optiona
         await manager.send_to_all(message)
 
 
+async def notify_ship_schedule_warning(order_no: str, etd: str, hours_left: int, user_id: Optional[int] = None):
+    """船期到期预警通知。"""
+    message = {
+        "type": "schedule_warning",
+        "title": f"⚠️ 船期即将到期",
+        "message": f"订单 {order_no} 预计离港时间剩余 {hours_left} 小时 ({etd})，请及时处理",
+        "orderNo": order_no,
+        "hoursLeft": hours_left,
+    }
+    if user_id:
+        await manager.send_to_user(user_id, message)
+    else:
+        await manager.send_to_all(message)
+
+
+async def notify_cutoff_warning(order_no: str, cutoff_time: str, schedule_name: str = "", user_id: Optional[int] = None):
+    """截关提醒通知。"""
+    label = f" ({schedule_name})" if schedule_name else ""
+    message = {
+        "type": "cutoff_warning",
+        "title": f"⚠️ 截关提醒",
+        "message": f"订单 {order_no}{label} 即将截关，截止时间: {cutoff_time}",
+        "orderNo": order_no,
+        "cutoffTime": cutoff_time,
+    }
+    if user_id:
+        await manager.send_to_user(user_id, message)
+    else:
+        await manager.send_to_all(message)
+
+
+async def notify_overdue_invoice(invoice_no: str, amount: float, currency: str = "USD", days_overdue: int = 0, user_id: Optional[int] = None):
+    """逾期发票通知。"""
+    message = {
+        "type": "overdue_invoice",
+        "title": f"🔴 发票逾期",
+        "message": f"发票 {invoice_no} 已逾期 {days_overdue} 天，金额 {currency} {amount:.2f}",
+        "invoiceNo": invoice_no,
+        "daysOverdue": days_overdue,
+    }
+    if user_id:
+        await manager.send_to_user(user_id, message)
+    else:
+        await manager.send_to_all(message)
+
+
+async def notify_credit_warning(customer_name: str, usage_pct: float, limit: float, currency: str = "USD", user_id: Optional[int] = None):
+    """信用额度预警通知。"""
+    message = {
+        "type": "credit_warning",
+        "title": f"⚠️ 信用额度预警",
+        "message": f"客户 {customer_name} 信用额度使用率已达 {usage_pct:.0f}% ({currency} {limit:,.2f})",
+        "usagePct": round(usage_pct, 1),
+    }
+    if user_id:
+        await manager.send_to_user(user_id, message)
+    else:
+        await manager.send_to_all(message)
+
+
 async def notify_system(message: str):
     """系统通知（广播）。"""
     await manager.send_to_all({

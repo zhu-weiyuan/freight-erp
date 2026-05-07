@@ -61,10 +61,10 @@ def test_check_overdue_no_overdue_invoices(db_session, admin_user):
 
 
 def test_check_upcoming_cutoffs(db_session):
-    """check_upcoming_cutoffs should return active schedules with upcoming cutoff."""
+    """check_upcoming_cutoffs should return list of upcoming cutoff info."""
     from app.models.shipment import VesselSchedule
 
-    # Create a schedule with upcoming cutoff (within 48h)
+    # Create a schedule with upcoming cutoff (within 48h, after now)
     schedule = VesselSchedule(
         carrier="Test Carrier",
         service="TS001",
@@ -81,18 +81,18 @@ def test_check_upcoming_cutoffs(db_session):
     db_session.commit()
 
     from app.tasks import check_upcoming_cutoffs
-    count = check_upcoming_cutoffs()
-    assert isinstance(count, int)
-    assert count >= 1
+    result = check_upcoming_cutoffs()
+    assert isinstance(result, list)
+    assert len(result) >= 1
 
 
 def test_check_upcoming_cutoffs_no_schedules(db_session):
-    """check_upcoming_cutoffs with no active schedules should return 0."""
+    """check_upcoming_cutoffs with no active schedules should return empty list."""
     from app.tasks import check_upcoming_cutoffs
 
-    # DB is clean (no schedules), should return 0
-    count = check_upcoming_cutoffs()
-    assert isinstance(count, int)
+    # DB is clean (no schedules), should return empty list
+    result = check_upcoming_cutoffs()
+    assert isinstance(result, list)
 
 
 def test_generate_report():

@@ -75,66 +75,84 @@ def generate_customer_revenue_report(
     )
 
     from sqlalchemy import select as sa_select
-    # Build combined query
-    customers = db.query(Customer).all()
+    # ── Single-pass aggregation: no N+1 ────────────────────────
+    start_dt = datetime.combine(start_date, datetime.min.time())
+    end_dt = datetime.combine(end_date, datetime.max.time()) + __import__('datetime').timedelta(days=1)
+
+    # Aggregate receivable invoices by customer_id in one query
+    recv_agg = (
+        db.query(
+            Invoice.customer_id.label("cid"),
+            func.coalesce(func.sum(Invoice.total_amount), 0).label("recv"),
+            func.coalesce(func.sum(Invoice.paid_amount), 0).label("paid"),
+        )
+        .filter(
+            Invoice.invoice_type == InvoiceType.RECEIVABLE,
+            Invoice.invoice_date >= start_date,
+            Invoice.invoice_date <= end_date,
+        )
+        .group_by(Invoice.customer_id)
+        .subquery()
+    )
+
+    # Aggregate payable invoices by customer_id in one query
+    pay_agg = (
+        db.query(
+            Invoice.customer_id.label("cid"),
+            func.coalesce(func.sum(Invoice.total_amount), 0).label("payable"),
+        )
+        .filter(
+            Invoice.invoice_type == InvoiceType.PAYABLE,
+            Invoice.invoice_date >= start_date,
+            Invoice.invoice_date <= end_date,
+        )
+        .group_by(Invoice.customer_id)
+        .subquery()
+    )
+
+    # Aggregate order counts by shipper in one query
+    order_agg = (
+        db.query(
+            Order.shipper_id.label("cid"),
+            func.count(Order.id).label("cnt"),
+        )
+        .filter(
+            Order.created_at >= start_dt,
+            Order.created_at < end_dt,
+        )
+        .group_by(Order.shipper_id)
+        .subquery()
+    )
+
+    # Join everything in a single query
+    combined = (
+        db.query(
+            Customer.id.label("customer_id"),
+            Customer.name.label("customer_name"),
+            func.coalesce(order_agg.c.cnt, 0).label("order_count"),
+            func.coalesce(recv_agg.c.recv, 0).label("total_receivable"),
+            func.coalesce(recv_agg.c.paid, 0).label("total_paid"),
+            func.coalesce(pay_agg.c.payable, 0).label("total_payable"),
+        )
+        .outerjoin(order_agg, Customer.id == order_agg.c.cid)
+        .outerjoin(recv_agg, Customer.id == recv_agg.c.cid)
+        .outerjoin(pay_agg, Customer.id == pay_agg.c.cid)
+        .all()
+    )
+
     items: List[dict] = []
-
-    for customer in customers:
-        order_count = (
-            db.query(func.count(Order.id))
-            .filter(
-                Order.shipper_id == customer.id,
-                Order.created_at >= datetime.combine(start_date, datetime.min.time()),
-                Order.created_at < datetime.combine(end_date, datetime.max.time()) + __import__('datetime').timedelta(days=1),
-            )
-            .scalar() or 0
-        )
-        if order_count < min_order_count:
+    for row in combined:
+        if row.order_count < min_order_count:
             continue
-
-        total_receivable = (
-            db.query(func.coalesce(func.sum(Invoice.total_amount), 0))
-            .filter(
-                Invoice.customer_id == customer.id,
-                Invoice.invoice_type == InvoiceType.RECEIVABLE,
-                Invoice.invoice_date >= start_date,
-                Invoice.invoice_date <= end_date,
-            )
-            .scalar() or 0
-        )
-
-        total_paid = (
-            db.query(func.coalesce(func.sum(Invoice.paid_amount), 0))
-            .filter(
-                Invoice.customer_id == customer.id,
-                Invoice.invoice_type == InvoiceType.RECEIVABLE,
-                Invoice.invoice_date >= start_date,
-                Invoice.invoice_date <= end_date,
-            )
-            .scalar() or 0
-        )
-
-        total_payable = (
-            db.query(func.coalesce(func.sum(Invoice.total_amount), 0))
-            .filter(
-                Invoice.customer_id == customer.id,
-                Invoice.invoice_type == InvoiceType.PAYABLE,
-                Invoice.invoice_date >= start_date,
-                Invoice.invoice_date <= end_date,
-            )
-            .scalar() or 0
-        )
-
-        profit = total_receivable - total_payable
-        avg_order_value = total_receivable / order_count if order_count > 0 else 0
-
+        profit = row.total_receivable - row.total_payable
+        avg_order_value = row.total_receivable / row.order_count if row.order_count > 0 else 0
         items.append({
-            "customer_id": customer.id,
-            "customer_name": customer.name,
-            "order_count": order_count,
-            "total_receivable": round(total_receivable, 2),
-            "total_paid": round(total_paid, 2),
-            "total_payable": round(total_payable, 2),
+            "customer_id": row.customer_id,
+            "customer_name": row.customer_name,
+            "order_count": row.order_count,
+            "total_receivable": round(row.total_receivable, 2),
+            "total_paid": round(row.total_paid, 2),
+            "total_payable": round(row.total_payable, 2),
             "profit": round(profit, 2),
             "avg_order_value": round(avg_order_value, 2),
         })
@@ -208,52 +226,70 @@ def generate_route_volume_report(
         .all()
     )
 
+    # ── Pre-aggregate revenue & transit per route in single queries ──
+    start_dt = datetime.combine(start_date, datetime.min.time())
+    end_dt = datetime.combine(end_date, datetime.max.time()) + __import__('datetime').timedelta(days=1)
+
+    # Revenue by (port_of_loading, port_of_discharge) — one query
+    revenue_agg = (
+        db.query(
+            Order.port_of_loading,
+            Order.port_of_discharge,
+            func.coalesce(func.sum(Invoice.total_amount), 0).label("revenue"),
+        )
+        .outerjoin(
+            Invoice,
+            (Invoice.order_id == Order.id) & (Invoice.invoice_type == InvoiceType.RECEIVABLE),
+        )
+        .filter(*date_filter, *mode_filter)
+        .group_by(Order.port_of_loading, Order.port_of_discharge)
+        .subquery()
+    )
+
+    # Avg transit days by route — one query
+    transit_agg = (
+        db.query(
+            Order.port_of_loading,
+            Order.port_of_discharge,
+            func.avg(
+                (Shipment.arrived_at - Shipment.departed_at).cast(__import__('sqlalchemy').Float) / 86400.0
+            ).label("avg_transit"),
+        )
+        .join(Shipment, Shipment.order_id == Order.id)
+        .filter(
+            *date_filter,
+            *mode_filter,
+            Shipment.departed_at != None,
+            Shipment.arrived_at != None,
+        )
+        .group_by(Order.port_of_loading, Order.port_of_discharge)
+        .subquery()
+    )
+
     items: List[dict] = []
     total_orders = 0
 
     for row in routes:
-        route_key = f"{row.port_of_loading}/{row.port_of_discharge}"
-
-        # Revenue for this route
-        route_orders = (
-            db.query(Order.id)
+        # Lookup pre-aggregated values
+        rev_row = (
+            db.query(revenue_agg.c.revenue)
             .filter(
-                Order.port_of_loading == row.port_of_loading,
-                Order.port_of_discharge == row.port_of_discharge,
-                *date_filter,
-                *mode_filter,
+                revenue_agg.c.port_of_loading == row.port_of_loading,
+                revenue_agg.c.port_of_discharge == row.port_of_discharge,
             )
-            .all()
+            .first()
         )
-        order_ids = [o.id for o in route_orders]
+        total_revenue = (rev_row.revenue or 0) if rev_row else 0
 
-        total_revenue = (
-            db.query(func.coalesce(func.sum(Invoice.total_amount), 0))
+        tr_row = (
+            db.query(transit_agg.c.avg_transit)
             .filter(
-                Invoice.order_id.in_(order_ids) if order_ids else False,
-                Invoice.invoice_type == InvoiceType.RECEIVABLE,
+                transit_agg.c.port_of_loading == row.port_of_loading,
+                transit_agg.c.port_of_discharge == row.port_of_discharge,
             )
-            .scalar() or 0
+            .first()
         )
-
-        # Avg transit days from shipments
-        avg_transit = None
-        if order_ids:
-            shipments = (
-                db.query(Shipment)
-                .filter(
-                    Shipment.order_id.in_(order_ids),
-                    Shipment.departed_at != None,
-                    Shipment.arrived_at != None,
-                )
-                .all()
-            )
-            if shipments:
-                days = []
-                for s in shipments:
-                    delta = s.arrived_at - s.departed_at
-                    days.append(delta.total_seconds() / 86400)
-                avg_transit = round(sum(days) / len(days), 1)
+        avg_transit = round(tr_row.avg_transit, 1) if tr_row and tr_row.avg_transit else None
 
         total_orders += row.order_count
         items.append({
@@ -303,203 +339,254 @@ def generate_profit_report(
     grand_payable = 0.0
 
     if dimension == "customer":
-        customers = db.query(Customer).all()
-        for c in customers:
-            recv = (
-                db.query(func.coalesce(func.sum(Invoice.total_amount), 0))
-                .filter(
-                    Invoice.customer_id == c.id,
-                    Invoice.invoice_type == InvoiceType.RECEIVABLE,
-                    Invoice.invoice_date >= start_date,
-                    Invoice.invoice_date <= end_date,
-                )
-                .scalar() or 0
+        # ── Single-pass aggregation via subqueries (no N+1) ──────
+        start_dt = datetime.combine(start_date, datetime.min.time())
+        end_dt = datetime.combine(end_date, datetime.max.time()) + __import__('datetime').timedelta(days=1)
+
+        recv_agg = (
+            db.query(
+                Invoice.customer_id.label("cid"),
+                func.coalesce(func.sum(Invoice.total_amount), 0).label("recv"),
             )
-            pay = (
-                db.query(func.coalesce(func.sum(Invoice.total_amount), 0))
-                .filter(
-                    Invoice.customer_id == c.id,
-                    Invoice.invoice_type == InvoiceType.PAYABLE,
-                    Invoice.invoice_date >= start_date,
-                    Invoice.invoice_date <= end_date,
-                )
-                .scalar() or 0
+            .filter(
+                Invoice.invoice_type == InvoiceType.RECEIVABLE,
+                Invoice.invoice_date >= start_date,
+                Invoice.invoice_date <= end_date,
             )
-            order_count = (
-                db.query(func.count(Order.id))
-                .filter(
-                    Order.shipper_id == c.id,
-                    Order.created_at >= datetime.combine(start_date, datetime.min.time()),
-                    Order.created_at < datetime.combine(end_date, datetime.max.time()) + __import__('datetime').timedelta(days=1),
-                )
-                .scalar() or 0
+            .group_by(Invoice.customer_id)
+            .subquery()
+        )
+        pay_agg = (
+            db.query(
+                Invoice.customer_id.label("cid"),
+                func.coalesce(func.sum(Invoice.total_amount), 0).label("pay"),
             )
-            if recv == 0 and pay == 0:
+            .filter(
+                Invoice.invoice_type == InvoiceType.PAYABLE,
+                Invoice.invoice_date >= start_date,
+                Invoice.invoice_date <= end_date,
+            )
+            .group_by(Invoice.customer_id)
+            .subquery()
+        )
+        order_agg = (
+            db.query(
+                Order.shipper_id.label("cid"),
+                func.count(Order.id).label("cnt"),
+            )
+            .filter(Order.created_at >= start_dt, Order.created_at < end_dt)
+            .group_by(Order.shipper_id)
+            .subquery()
+        )
+
+        combined = (
+            db.query(
+                Customer.id.label("cid"),
+                Customer.name.label("cname"),
+                func.coalesce(recv_agg.c.recv, 0).label("recv"),
+                func.coalesce(pay_agg.c.pay, 0).label("pay"),
+                func.coalesce(order_agg.c.cnt, 0).label("cnt"),
+            )
+            .outerjoin(recv_agg, Customer.id == recv_agg.c.cid)
+            .outerjoin(pay_agg, Customer.id == pay_agg.c.cid)
+            .outerjoin(order_agg, Customer.id == order_agg.c.cid)
+            .all()
+        )
+
+        for row in combined:
+            if row.recv == 0 and row.pay == 0:
                 continue
-            profit = recv - pay
-            margin = (profit / recv * 100) if recv > 0 else 0
-            grand_receivable += recv
-            grand_payable += pay
+            profit = row.recv - row.pay
+            margin = (profit / row.recv * 100) if row.recv > 0 else 0
+            grand_receivable += row.recv
+            grand_payable += row.pay
             items.append({
-                "dimension_key": str(c.id),
-                "dimension_label": c.name,
-                "receivable": round(recv, 2),
-                "payable": round(pay, 2),
+                "dimension_key": str(row.cid),
+                "dimension_label": row.cname,
+                "receivable": round(row.recv, 2),
+                "payable": round(row.pay, 2),
                 "gross_profit": round(profit, 2),
                 "margin_pct": round(margin, 2),
-                "order_count": order_count,
+                "order_count": row.cnt,
             })
 
     elif dimension == "route":
-        routes = (
-            db.query(Order.port_of_loading, Order.port_of_discharge)
-            .filter(
-                Order.created_at >= datetime.combine(start_date, datetime.min.time()),
-                Order.created_at < datetime.combine(end_date, datetime.max.time()) + __import__('datetime').timedelta(days=1),
+        # ── Single-pass aggregation via subqueries (no N+1) ──────
+        start_dt = datetime.combine(start_date, datetime.min.time())
+        end_dt = datetime.combine(end_date, datetime.max.time()) + __import__('datetime').timedelta(days=1)
+
+        recv_agg = (
+            db.query(
+                Order.port_of_loading,
+                Order.port_of_discharge,
+                func.coalesce(func.sum(Invoice.total_amount), 0).label("recv"),
+                func.count(Order.id).label("cnt"),
             )
-            .distinct()
+            .outerjoin(
+                Invoice,
+                (Invoice.order_id == Order.id) & (Invoice.invoice_type == InvoiceType.RECEIVABLE),
+            )
+            .filter(Order.created_at >= start_dt, Order.created_at < end_dt)
+            .group_by(Order.port_of_loading, Order.port_of_discharge)
+            .subquery()
+        )
+        pay_agg = (
+            db.query(
+                Order.port_of_loading,
+                Order.port_of_discharge,
+                func.coalesce(func.sum(Invoice.total_amount), 0).label("pay"),
+            )
+            .outerjoin(
+                Invoice,
+                (Invoice.order_id == Order.id) & (Invoice.invoice_type == InvoiceType.PAYABLE),
+            )
+            .filter(Order.created_at >= start_dt, Order.created_at < end_dt)
+            .group_by(Order.port_of_loading, Order.port_of_discharge)
+            .subquery()
+        )
+
+        combined = (
+            db.query(
+                recv_agg.c.port_of_loading,
+                recv_agg.c.port_of_discharge,
+                func.coalesce(recv_agg.c.recv, 0).label("recv"),
+                func.coalesce(pay_agg.c.pay, 0).label("pay"),
+                recv_agg.c.cnt,
+            )
+            .outerjoin(
+                pay_agg,
+                (recv_agg.c.port_of_loading == pay_agg.c.port_of_loading) &
+                (recv_agg.c.port_of_discharge == pay_agg.c.port_of_discharge),
+            )
             .all()
         )
-        for row in routes:
-            route_orders = (
-                db.query(Order.id)
-                .filter(
-                    Order.port_of_loading == row.port_of_loading,
-                    Order.port_of_discharge == row.port_of_discharge,
-                    Order.created_at >= datetime.combine(start_date, datetime.min.time()),
-                    Order.created_at < datetime.combine(end_date, datetime.max.time()) + __import__('datetime').timedelta(days=1),
-                )
-                .all()
-            )
-            order_ids = [o.id for o in route_orders]
-            if not order_ids:
-                continue
 
-            recv = (
-                db.query(func.coalesce(func.sum(Invoice.total_amount), 0))
-                .filter(
-                    Invoice.order_id.in_(order_ids),
-                    Invoice.invoice_type == InvoiceType.RECEIVABLE,
-                )
-                .scalar() or 0
-            )
-            pay = (
-                db.query(func.coalesce(func.sum(Invoice.total_amount), 0))
-                .filter(
-                    Invoice.order_id.in_(order_ids),
-                    Invoice.invoice_type == InvoiceType.PAYABLE,
-                )
-                .scalar() or 0
-            )
-            profit = recv - pay
-            margin = (profit / recv * 100) if recv > 0 else 0
-            grand_receivable += recv
-            grand_payable += pay
+        for row in combined:
+            profit = row.recv - row.pay
+            margin = (profit / row.recv * 100) if row.recv > 0 else 0
+            grand_receivable += row.recv
+            grand_payable += row.pay
             items.append({
                 "dimension_key": f"{row.port_of_loading}/{row.port_of_discharge}",
                 "dimension_label": f"{row.port_of_loading} → {row.port_of_discharge}",
-                "receivable": round(recv, 2),
-                "payable": round(pay, 2),
+                "receivable": round(row.recv, 2),
+                "payable": round(row.pay, 2),
                 "gross_profit": round(profit, 2),
                 "margin_pct": round(margin, 2),
-                "order_count": len(order_ids),
+                "order_count": row.cnt,
             })
 
     elif dimension == "monthly":
-        # Group by month
-        months = set()
-        orders_in_range = (
-            db.query(Order)
-            .filter(
-                Order.created_at >= datetime.combine(start_date, datetime.min.time()),
-                Order.created_at < datetime.combine(end_date, datetime.max.time()) + __import__('datetime').timedelta(days=1),
+        # ── Single-pass aggregation by month (no N+1) ───────────
+        start_dt = datetime.combine(start_date, datetime.min.time())
+        end_dt = datetime.combine(end_date, datetime.max.time()) + __import__('datetime').timedelta(days=1)
+
+        # Use strftime for cross-database compatibility (SQLite + PostgreSQL)
+        month_col = func.strftime("%Y-%m", Order.created_at)
+
+        recv_agg = (
+            db.query(
+                month_col.label("month"),
+                func.coalesce(func.sum(Invoice.total_amount), 0).label("recv"),
+                func.count(Order.id).label("cnt"),
             )
+            .outerjoin(
+                Invoice,
+                (Invoice.order_id == Order.id) & (Invoice.invoice_type == InvoiceType.RECEIVABLE),
+            )
+            .filter(Order.created_at >= start_dt, Order.created_at < end_dt)
+            .group_by(month_col)
+            .subquery()
+        )
+        pay_agg = (
+            db.query(
+                month_col.label("month"),
+                func.coalesce(func.sum(Invoice.total_amount), 0).label("pay"),
+            )
+            .outerjoin(
+                Invoice,
+                (Invoice.order_id == Order.id) & (Invoice.invoice_type == InvoiceType.PAYABLE),
+            )
+            .filter(Order.created_at >= start_dt, Order.created_at < end_dt)
+            .group_by(month_col)
+            .subquery()
+        )
+
+        combined = (
+            db.query(
+                recv_agg.c.month,
+                func.coalesce(recv_agg.c.recv, 0).label("recv"),
+                func.coalesce(pay_agg.c.pay, 0).label("pay"),
+                recv_agg.c.cnt,
+            )
+            .outerjoin(pay_agg, recv_agg.c.month == pay_agg.c.month)
+            .order_by(recv_agg.c.month.asc())
             .all()
         )
-        for o in orders_in_range:
-            months.add(o.created_at.strftime("%Y-%m"))
 
-        for month_str in sorted(months):
-            month_start = datetime.strptime(month_str, "%Y-%m").replace(day=1)
-            # next month
-            y, m = map(int, month_str.split("-"))
-            if m == 12:
-                next_month_start = datetime(y + 1, 1, 1)
-            else:
-                next_month_start = datetime(y, m + 1, 1)
-
-            order_ids = [
-                o.id for o in orders_in_range
-                if o.created_at >= month_start and o.created_at < next_month_start
-            ]
-            if not order_ids:
-                continue
-
-            recv = (
-                db.query(func.coalesce(func.sum(Invoice.total_amount), 0))
-                .filter(
-                    Invoice.order_id.in_(order_ids),
-                    Invoice.invoice_type == InvoiceType.RECEIVABLE,
-                )
-                .scalar() or 0
-            )
-            pay = (
-                db.query(func.coalesce(func.sum(Invoice.total_amount), 0))
-                .filter(
-                    Invoice.order_id.in_(order_ids),
-                    Invoice.invoice_type == InvoiceType.PAYABLE,
-                )
-                .scalar() or 0
-            )
-            profit = recv - pay
-            margin = (profit / recv * 100) if recv > 0 else 0
-            grand_receivable += recv
-            grand_payable += pay
+        for row in combined:
+            month_str = str(row.month) if row.month else ""
+            profit = row.recv - row.pay
+            margin = (profit / row.recv * 100) if row.recv > 0 else 0
+            grand_receivable += row.recv
+            grand_payable += row.pay
             items.append({
                 "dimension_key": month_str,
                 "dimension_label": month_str,
-                "receivable": round(recv, 2),
-                "payable": round(pay, 2),
+                "receivable": round(row.recv, 2),
+                "payable": round(row.pay, 2),
                 "gross_profit": round(profit, 2),
                 "margin_pct": round(margin, 2),
-                "order_count": len(order_ids),
+                "order_count": row.cnt,
             })
 
     elif dimension == "order":
-        orders_in_range = (
-            db.query(Order)
-            .filter(
-                Order.created_at >= datetime.combine(start_date, datetime.min.time()),
-                Order.created_at < datetime.combine(end_date, datetime.max.time()) + __import__('datetime').timedelta(days=1),
+        # ── Single-pass aggregation by order (no N+1) ───────────
+        start_dt = datetime.combine(start_date, datetime.min.time())
+        end_dt = datetime.combine(end_date, datetime.max.time()) + __import__('datetime').timedelta(days=1)
+
+        recv_agg = (
+            db.query(
+                Invoice.order_id.label("oid"),
+                func.coalesce(func.sum(Invoice.total_amount), 0).label("recv"),
             )
+            .filter(Invoice.invoice_type == InvoiceType.RECEIVABLE)
+            .group_by(Invoice.order_id)
+            .subquery()
+        )
+        pay_agg = (
+            db.query(
+                Invoice.order_id.label("oid"),
+                func.coalesce(func.sum(Invoice.total_amount), 0).label("pay"),
+            )
+            .filter(Invoice.invoice_type == InvoiceType.PAYABLE)
+            .group_by(Invoice.order_id)
+            .subquery()
+        )
+
+        combined = (
+            db.query(
+                Order.id,
+                Order.order_no,
+                func.coalesce(recv_agg.c.recv, 0).label("recv"),
+                func.coalesce(pay_agg.c.pay, 0).label("pay"),
+            )
+            .outerjoin(recv_agg, Order.id == recv_agg.c.oid)
+            .outerjoin(pay_agg, Order.id == pay_agg.c.oid)
+            .filter(Order.created_at >= start_dt, Order.created_at < end_dt)
             .all()
         )
-        for o in orders_in_range:
-            recv = (
-                db.query(func.coalesce(func.sum(Invoice.total_amount), 0))
-                .filter(
-                    Invoice.order_id == o.id,
-                    Invoice.invoice_type == InvoiceType.RECEIVABLE,
-                )
-                .scalar() or 0
-            )
-            pay = (
-                db.query(func.coalesce(func.sum(Invoice.total_amount), 0))
-                .filter(
-                    Invoice.order_id == o.id,
-                    Invoice.invoice_type == InvoiceType.PAYABLE,
-                )
-                .scalar() or 0
-            )
-            profit = recv - pay
-            margin = (profit / recv * 100) if recv > 0 else 0
-            grand_receivable += recv
-            grand_payable += pay
+
+        for row in combined:
+            profit = row.recv - row.pay
+            margin = (profit / row.recv * 100) if row.recv > 0 else 0
+            grand_receivable += row.recv
+            grand_payable += row.pay
             items.append({
-                "dimension_key": o.order_no,
-                "dimension_label": o.order_no,
-                "receivable": round(recv, 2),
-                "payable": round(pay, 2),
+                "dimension_key": row.order_no,
+                "dimension_label": row.order_no,
+                "receivable": round(row.recv, 2),
+                "payable": round(row.pay, 2),
                 "gross_profit": round(profit, 2),
                 "margin_pct": round(margin, 2),
                 "order_count": 1,
@@ -529,53 +616,63 @@ def generate_monthly_summary(
 ) -> dict:
     """月度业务汇总。"""
 
-    orders_in_range = (
-        db.query(Order)
-        .filter(
-            Order.created_at >= datetime.combine(start_date, datetime.min.time()),
-            Order.created_at < datetime.combine(end_date, datetime.max.time()) + __import__('datetime').timedelta(days=1),
+    # ── Single-pass aggregation by month (no N+1) ───────────
+    start_dt = datetime.combine(start_date, datetime.min.time())
+    end_dt = datetime.combine(end_date, datetime.max.time()) + __import__('datetime').timedelta(days=1)
+
+    # SQLite-compatible: extract year-month as string for grouping via strftime
+    month_col = func.strftime("%Y-%m", Order.created_at)
+
+    recv_agg = (
+        db.query(
+            month_col.label("month"),
+            func.coalesce(func.sum(Invoice.total_amount), 0).label("recv"),
+            func.count(Order.id).label("cnt"),
         )
+        .outerjoin(
+            Invoice,
+            (Invoice.order_id == Order.id) & (Invoice.invoice_type == InvoiceType.RECEIVABLE),
+        )
+        .filter(Order.created_at >= start_dt, Order.created_at < end_dt)
+        .group_by(month_col)
+        .subquery()
+    )
+    pay_agg = (
+        db.query(
+            month_col.label("month"),
+            func.coalesce(func.sum(Invoice.total_amount), 0).label("pay"),
+        )
+        .outerjoin(
+            Invoice,
+            (Invoice.order_id == Order.id) & (Invoice.invoice_type == InvoiceType.PAYABLE),
+        )
+        .filter(Order.created_at >= start_dt, Order.created_at < end_dt)
+        .group_by(month_col)
+        .subquery()
+    )
+
+    combined = (
+        db.query(
+            recv_agg.c.month,
+            func.coalesce(recv_agg.c.recv, 0).label("recv"),
+            func.coalesce(pay_agg.c.pay, 0).label("pay"),
+            recv_agg.c.cnt,
+        )
+        .outerjoin(pay_agg, recv_agg.c.month == pay_agg.c.month)
+        .order_by(recv_agg.c.month.asc())
         .all()
     )
 
-    # Group by month
-    monthly_data: dict[str, dict] = {}
-    for o in orders_in_range:
-        key = o.created_at.strftime("%Y-%m")
-        if key not in monthly_data:
-            monthly_data[key] = {"order_ids": [], "count": 0}
-        monthly_data[key]["order_ids"].append(o.id)
-        monthly_data[key]["count"] += 1
-
     items: List[dict] = []
-    for month_str in sorted(monthly_data.keys()):
-        data = monthly_data[month_str]
-        order_ids = data["order_ids"]
-
-        recv = (
-            db.query(func.coalesce(func.sum(Invoice.total_amount), 0))
-            .filter(
-                Invoice.order_id.in_(order_ids),
-                Invoice.invoice_type == InvoiceType.RECEIVABLE,
-            )
-            .scalar() or 0
-        )
-        pay = (
-            db.query(func.coalesce(func.sum(Invoice.total_amount), 0))
-            .filter(
-                Invoice.order_id.in_(order_ids),
-                Invoice.invoice_type == InvoiceType.PAYABLE,
-            )
-            .scalar() or 0
-        )
-        profit = recv - pay
-        margin = (profit / recv * 100) if recv > 0 else 0
-
+    for row in combined:
+        month_str = row.month.strftime("%Y-%m") if hasattr(row.month, "strftime") else str(row.month)[:7]
+        profit = row.recv - row.pay
+        margin = (profit / row.recv * 100) if row.recv > 0 else 0
         items.append({
             "month": month_str,
-            "order_count": data["count"],
-            "receivable": round(recv, 2),
-            "payable": round(pay, 2),
+            "order_count": row.cnt,
+            "receivable": round(row.recv, 2),
+            "payable": round(row.pay, 2),
             "profit": round(profit, 2),
             "margin_pct": round(margin, 2),
         })

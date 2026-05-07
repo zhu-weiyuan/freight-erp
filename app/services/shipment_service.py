@@ -3,6 +3,7 @@ import uuid
 from datetime import datetime
 from sqlalchemy.orm import Session
 
+from ..core.tenant import tenant_aware_query, inject_tenant_on_create
 from ..models.shipment import Shipment, VesselSchedule, ShipmentStatus
 
 
@@ -18,6 +19,7 @@ class ShipmentService:
     def create_shipment(self, data: dict) -> Shipment:
         shipment_no = self.generate_shipment_no()
         shipment = Shipment(shipment_no=shipment_no, **data)
+        inject_tenant_on_create(shipment)
         self.db.add(shipment)
         self.db.commit()
         self.db.refresh(shipment)
@@ -25,7 +27,11 @@ class ShipmentService:
 
     def update_tracking(self, shipment_id: int, new_status: ShipmentStatus) -> Shipment:
         """Update shipment tracking status with milestone timestamps."""
-        shipment = self.db.query(Shipment).filter(Shipment.id == shipment_id).first()
+        shipment = (
+            tenant_aware_query(self.db, Shipment)
+            .filter(Shipment.id == shipment_id)
+            .first()
+        )
         if not shipment:
             raise ValueError(f"货运记录 {shipment_id} 不存在")
 
@@ -53,7 +59,7 @@ class ShipmentService:
         from datetime import timedelta
         cutoff = datetime.utcnow() + timedelta(hours=hours)
         return (
-            self.db.query(VesselSchedule)
+            tenant_aware_query(self.db, VesselSchedule)
             .filter(
                 VesselSchedule.status == "active",
                 VesselSchedule.cut_off_date != None,
