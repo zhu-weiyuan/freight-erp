@@ -1,5 +1,6 @@
 """单证管理路由。"""
 import os
+import uuid
 from datetime import date, datetime
 from typing import Optional
 
@@ -64,7 +65,8 @@ def create_document(data: DocumentCreate, db: Session = Depends(get_db), _user=D
     }
     prefix = prefix_map.get(data.doc_type, "DOC")
     timestamp = datetime.now().strftime("%Y%m%d%H%M%S")
-    doc_no = f"{prefix}-{timestamp}"
+    short_uuid = uuid.uuid4().hex[:6].upper()
+    doc_no = f"{prefix}-{timestamp}-{short_uuid}"
 
     doc = Document(doc_no=doc_no, **data.model_dump())
     inject_tenant_on_create(doc)
