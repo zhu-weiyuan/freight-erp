@@ -63,7 +63,32 @@
 | E: 审计日志前端 | P2 | ✅ 审计模型/API/前端页面/权限控制 |
 | F: 测试补全 (≥60% coverage) | 贯穿 | ✅ 74% (+1pts), audit 92%, models 100% |
 
-## 变更记录
+## Phase 4 — 质量提升 ✅ (2026-05-07)
+
+### P0 修复
+| # | 问题 | 状态 | Commit |
+|---|------|------|--------|
+| P0-1 | Docker Compose asyncpg → psycopg2 不匹配 | ✅ | `a20b946` |
+| P0-2 | Dockerfile --reload 生产模式 | ✅ | `a20b946` |
+| P0-3 | WebSocket 死连接清理 | ✅ | `a20b946` |
+
+### P1 修复
+- main.py: `on_event("startup")` → `lifespan` 上下文管理器 (消除 DeprecationWarning)
+- main.py: 健康检查增强 — 数据库连通性验证
+
+### 测试提升
+| 模块 | 前 | 后 |
+|------|---|---|
+| exchange_rate_service.py | 66% | **100%** |
+| tasks.py | 0% | **83%** |
+| validators.py | 64% | **100%** |
+| shipment_service.py | 62% | 71% |
+| invoice_service.py | 85% | 98% |
+| **总计** | **83%** | **85%** |
+- 新增测试文件：`test_exchange_rate_service.py`(28) + `test_tasks.py`(7) + `test_validators.py`(20)
+- 总测试数：158 → **221** (+63)
+
+### 变更记录
 
 ### 2026-05-06 (第四次推进)
 - [B-4/B-5 完成] API层 + Service层多租户隔离 ✅
