@@ -3,7 +3,7 @@
 ## 项目概览
 - **技术栈：** FastAPI + SQLAlchemy + SQLite → PostgreSQL | Vue 3 + TS + Element Plus | Docker Compose
 - **路径：** `C:\Users\Administrator\.openclaw\workspace\freight-erp`
-- **分支：** master | **最新提交：** `455a80f` (2026-05-07)
+- **分支：** master | **最新提交：** `5c14337` (2026-05-07)
 
 ---
 
@@ -20,10 +20,26 @@
 | Phase 5 | 前端补全 (费用模板) + report_service优化 | ✅ | 221 pass | 84% |
 | Phase 6 | report_service清理+测试(76%→98%) + Vite chunk拆分 | ✅ | 237 pass | 98% |
 | Phase 7 | tasks.py覆盖(57%→87%) + 租户邀请系统 + 通知修复 | ✅ | 258 pass | 86% |
+| Phase 8 | shipment_service(100%) + credit_limit_service(96%) 测试补全 | ✅ | 278 pass | 87% |
 
 ---
 
-## Phase 7 — 最新完成 (2026-05-07)
+## Phase 8 — 最新完成 (2026-05-07)
+
+### 变更内容
+| # | 描述 | Commit |
+|---|------|--------|
+| 1 | shipment_service 测试补全 (61% → 100%, +13 tests) | `5c14337` |
+| 2 | credit_limit_service 测试补全 (79% → 96%, +8 tests) | `5c14337` |
+
+### 测试改进
+- **shipment_service.py**: 61% → **100%** — 全覆盖（create/update_tracking/cutoffs/生命周期）
+- **credit_limit_service.py**: 79% → **96%** — 剩余4行为 FROZEN/warning 边界分支
+- **总测试数**: 258 → **278** (+20)
+
+---
+
+## Phase 7 — 完成 (2026-05-07)
 
 ### 变更内容
 | # | 描述 | Commit |
@@ -175,6 +191,11 @@
 - [租户邀请] TenantInvite model + schemas + 4 API endpoints + 5 tests ✅ (commit 525f078)
 - [测试] 237→248 pass, 84%→85% coverage
 
+### 2026-05-07 (Phase 8)
+- [shipment_service] 测试补全 61%→100%, +13 tests (create/update_tracking/cutoffs/生命周期) ✅ (commit 5c14337)
+- [credit_limit_service] 测试补全 79%→96%, +8 tests (CRUD/transaction/refresh_all/边界) ✅ (commit 5c14337)
+- [测试] 258→278 pass, 86%→87% coverage
+
 ### 2026-05-07 (Phase 6)
 - [report_service] 清理死代码(_date_filter/subquery) + __import__→正规导入 ✅ (commit c832b59)
 - [测试] report_service 76%→98%, +16 tests, 总计 237/237 pass ✅
@@ -220,7 +241,7 @@
 
 ---
 
-**项目总结：** FreightFlow ERP 已完成 Phase 0-7，达到可部署状态。核心功能闭环：认证→客户→订单→货运→发票→单证→报表→多租户(含邀请制)→移动端→实时通知。258/258 tests pass, 86% coverage。
+**项目总结：** FreightFlow ERP 已完成 Phase 0-8，达到可部署状态。核心功能闭环：认证→客户→订单→货运→发票→单证→报表→多租户(含邀请制)→移动端→实时通知。278/278 tests pass, 87% coverage。
 
 ### P1 — 建议上线前完成（更新）
 | # | 事项 | 说明 |
