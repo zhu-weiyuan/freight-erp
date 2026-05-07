@@ -3,6 +3,138 @@ import pytest
 from sqlalchemy.orm import Session
 
 
+# ─── Service-level tests (direct, no HTTP) ──────────────────────
+
+def test_update_credit_limit_not_found(db_session):
+    """update_credit_limit returns None for non-existent id."""
+    from app.services.credit_limit_service import CreditLimitService
+    service = CreditLimitService(db_session)
+    result = service.update_credit_limit(99999, {"credit_limit": 100})
+    assert result is None
+
+
+def test_delete_credit_limit_not_found(db_session):
+    """delete_credit_limit returns False for non-existent id."""
+    from app.services.credit_limit_service import CreditLimitService
+    service = CreditLimitService(db_session)
+    result = service.delete_credit_limit(99999)
+    assert result is False
+
+
+def test_update_status_zero_limit_no_usage(db_session, default_tenant):
+    """_update_status with credit_limit=0 and current_usage=0 → NORMAL."""
+    from app.models.credit_limit import CreditLimit, CreditStatus
+    limit = CreditLimit(
+        customer_id=1,
+        credit_limit=0,
+        current_usage=0,
+        tenant_id=default_tenant.id,
+    )
+    db_session.add(limit)
+    db_session.commit()
+
+    from app.services.credit_limit_service import CreditLimitService
+    service = CreditLimitService(db_session)
+    service._update_status(limit)
+    assert limit.status == CreditStatus.NORMAL
+
+
+def test_update_status_zero_limit_with_usage(db_session, default_tenant):
+    """_update_status with credit_limit=0 and current_usage>0 → EXCEEDED."""
+    from app.models.credit_limit import CreditLimit, CreditStatus
+    limit = CreditLimit(
+        customer_id=2,
+        credit_limit=0,
+        current_usage=100.0,
+        tenant_id=default_tenant.id,
+    )
+    db_session.add(limit)
+    db_session.commit()
+
+    from app.services.credit_limit_service import CreditLimitService
+    service = CreditLimitService(db_session)
+    service._update_status(limit)
+    assert limit.status == CreditStatus.EXCEEDED
+
+
+def test_check_credit_no_limit_set(db_session):
+    """check_credit with no credit limit → can_place_order=True."""
+    from app.services.credit_limit_service import CreditLimitService
+    service = CreditLimitService(db_session)
+    result = service.check_credit(customer_id=99999, order_amount=500)
+    assert result["can_place_order"] is True
+    assert result["status"] == "no_limit_set"
+
+
+def test_record_transaction_and_list(db_session, default_tenant):
+    """record_transaction creates a CreditTransaction and list_transactions returns it."""
+    # Use unique customer_id to avoid collision with API-level tests
+    CUSTOMER_ID = 9001
+    """record_transaction creates a CreditTransaction and list_transactions returns it."""
+    from app.models.credit_limit import CreditLimit
+    from app.services.credit_limit_service import CreditLimitService
+
+    limit = CreditLimit(
+        customer_id=CUSTOMER_ID,
+        credit_limit=10000.0,
+        current_usage=5000.0,
+        tenant_id=default_tenant.id,
+    )
+    db_session.add(limit)
+    db_session.commit()
+
+    service = CreditLimitService(db_session)
+
+    # Record a transaction
+    txn = service.record_transaction(
+        customer_id=CUSTOMER_ID,
+        transaction_type="order_placed",
+        amount_change=2000.0,
+        reference_no="ORD-001",
+        description="New order placed",
+        currency="USD",
+    )
+    assert txn.amount_change == 2000.0
+    assert txn.balance_after == 7000.0
+
+    # List transactions
+    result = service.list_transactions(customer_id=CUSTOMER_ID)
+    assert result["total"] >= 1
+    assert len(result["items"]) >= 1
+
+
+def test_record_transaction_no_limit(db_session):
+    """record_transaction raises ValueError when no credit limit set."""
+    from app.services.credit_limit_service import CreditLimitService
+    service = CreditLimitService(db_session)
+    with pytest.raises(ValueError, match="No credit limit"):
+        service.record_transaction(
+            customer_id=99999,
+            transaction_type="order_placed",
+            amount_change=100.0,
+        )
+
+
+def test_refresh_all(db_session, default_tenant):
+    """refresh_all recalculates usage for all credit limits."""
+    from app.models.credit_limit import CreditLimit
+    from app.services.credit_limit_service import CreditLimitService
+
+    for i in range(3):
+        limit = CreditLimit(
+            customer_id=100 + i,
+            credit_limit=5000.0,
+            current_usage=0,
+            tenant_id=default_tenant.id,
+        )
+        db_session.add(limit)
+    db_session.commit()
+
+    service = CreditLimitService(db_session)
+    count = service.refresh_all()
+    assert count == 3
+
+
 # ─── 辅助函数 ──────────────────────────────────────
 
 def _auth_header(admin_jwt: str) -> dict:
