@@ -270,7 +270,7 @@ const rules = {
 const loadInvoices = async () => {
   loading.value = true
   try {
-    const resp = await api.get('/api/v1/invoices', {
+    const resp = await api.get('/invoices', {
       params: { skip: (pagination.page - 1) * pagination.pageSize, limit: pagination.pageSize },
     })
     invoices.value = resp.data.items || resp.data
@@ -322,10 +322,10 @@ const submitForm = async () => {
   try {
     const payload = { ...form }
     if (isEdit.value) {
-      await api.put(`/api/v1/invoices/${(form as any).id}`, payload)
+      await api.put(`/invoices/${(form as any).id}`, payload)
       ElMessage.success('发票更新成功')
     } else {
-      await api.post('/api/v1/invoices', payload)
+      await api.post('/invoices', payload)
       ElMessage.success('发票创建成功')
     }
     dialogVisible.value = false
@@ -341,7 +341,7 @@ const submitForm = async () => {
 const deleteInvoice = async (row: any) => {
   try {
     await ElMessageBox.confirm(`确定删除发票 ${row.invoiceNo}？`, '确认', { type: 'warning' })
-    await api.delete(`/api/v1/invoices/${row.id}`)
+    await api.delete(`/invoices/${row.id}`)
     ElMessage.success('删除成功')
     loadInvoices()
   } catch (e: any) {

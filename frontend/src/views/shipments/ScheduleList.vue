@@ -215,7 +215,7 @@ const rules = {
 const loadSchedules = async () => {
   loading.value = true
   try {
-    const resp = await api.get('/api/v1/shipments/schedules', {
+    const resp = await api.get('/shipments/schedules', {
       params: { skip: (pagination.page - 1) * pagination.pageSize, limit: pagination.pageSize },
     })
     schedules.value = resp.data.items || resp.data
@@ -265,10 +265,10 @@ const submitForm = async () => {
   try {
     const payload = { ...form }
     if (isEdit.value) {
-      await api.put(`/api/v1/shipments/schedules/${(form as any).id}`, payload)
+      await api.put(`/shipments/schedules/${(form as any).id}`, payload)
       ElMessage.success('船期更新成功')
     } else {
-      await api.post('/api/v1/shipments/schedules', payload)
+      await api.post('/shipments/schedules', payload)
       ElMessage.success('船期创建成功')
     }
     dialogVisible.value = false
@@ -284,7 +284,7 @@ const submitForm = async () => {
 const deleteSchedule = async (row: any) => {
   try {
     await ElMessageBox.confirm(`确定删除船期 ${row.scheduleNo}？`, '确认', { type: 'warning' })
-    await api.delete(`/api/v1/shipments/schedules/${row.id}`)
+    await api.delete(`/shipments/schedules/${row.id}`)
     ElMessage.success('删除成功')
     loadSchedules()
   } catch (e: any) {

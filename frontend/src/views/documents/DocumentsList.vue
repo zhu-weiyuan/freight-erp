@@ -134,7 +134,7 @@ const loadDocuments = async () => {
     const params: any = { skip: (pagination.page - 1) * pagination.pageSize, limit: pagination.pageSize }
     if (searchForm.docType) params.doc_type = searchForm.docType
     if (searchForm.status) params.status_filter = searchForm.status
-    const resp = await api.get('/api/v1/documents/', { params })
+    const resp = await api.get('/documents/', { params })
     documents.value = resp.data.items || resp.data
     pagination.total = resp.data.total || 0
   } catch (e: any) {
@@ -156,7 +156,7 @@ const generatePDF = async () => {
       commercial_invoice: { invoice_no: 'CI-TEST', company_name: 'Company', customer_name: 'Customer', lines: [], total: 0 },
       customs_declaration: { ref_no: 'CD-TEST', principal_name: 'Principal', broker_name: 'Broker', goods: [] },
     }
-    const resp = await api.post('/api/v1/documents/generate', {
+    const resp = await api.post('/documents/generate', {
       doc_type: docType, language, data: sampleData[docType] || {},
     })
     ElMessage.success(`PDF 生成成功 (${resp.data.filename})`)
@@ -171,7 +171,7 @@ const generatePDF = async () => {
 
 const downloadPDF = async (row: any) => {
   try {
-    const resp = await api.get(`/api/v1/documents/download/${row.id}`, { responseType: 'blob' })
+    const resp = await api.get(`/documents/download/${row.id}`, { responseType: 'blob' })
     const url = window.URL.createObjectURL(new Blob([resp.data]))
     const a = document.createElement('a')
     a.href = url
@@ -185,7 +185,7 @@ const downloadPDF = async (row: any) => {
 
 const confirmDoc = async (row: any) => {
   try {
-    await api.post(`/api/v1/documents/${row.id}/confirm`)
+    await api.post(`/documents/${row.id}/confirm`)
     ElMessage.success('已确认')
     loadDocuments()
   } catch (e: any) {
@@ -195,7 +195,7 @@ const confirmDoc = async (row: any) => {
 
 const archiveDoc = async (row: any) => {
   try {
-    await api.post(`/api/v1/documents/${row.id}/archive`)
+    await api.post(`/documents/${row.id}/archive`)
     ElMessage.success('已归档')
     loadDocuments()
   } catch (e: any) {
