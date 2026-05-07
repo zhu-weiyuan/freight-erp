@@ -1,23 +1,19 @@
 """数据分析报表服务层。"""
 import io
 import json
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 from typing import List, Optional
 
 from openpyxl import Workbook
 from openpyxl.styles import Font, Alignment, PatternFill, Border, Side
 from sqlalchemy import func
+import sqlalchemy as sa
 from sqlalchemy.orm import Session
 
 from ..models.customer import Customer
 from ..models.order import Order, OrderStatus
 from ..models.invoice import Invoice, InvoiceType, InvoiceLine
 from ..models.shipment import Shipment
-
-
-def _date_filter(start: date, end: date):
-    """返回日期过滤条件字符串模板。"""
-    return start, end
 
 
 # ─── 客户收入分析 ─────────────────────────────────────────────
@@ -32,52 +28,9 @@ def generate_customer_revenue_report(
 ) -> dict:
     """按客户维度统计收入、成本、利润。"""
 
-    # 每个客户的订单数 + 应收总额 + 已收金额 + 应付总额（成本）
-    subquery = (
-        db.query(
-            Order.shipper_id.label("customer_id"),
-            func.count(Order.id).label("order_count"),
-            func.coalesce(func.sum(
-                Invoice.total_amount
-            ), 0).label("total_receivable"),
-            func.coalesce(func.sum(
-                Invoice.paid_amount
-            ), 0).label("total_paid"),
-        )
-        .outerjoin(
-            Invoice,
-            (Invoice.order_id == Order.id) & (Invoice.invoice_type == InvoiceType.RECEIVABLE),
-        )
-        .filter(
-            Order.created_at >= datetime.combine(start_date, datetime.min.time()),
-            Order.created_at < datetime.combine(end_date, datetime.max.time()) + __import__('datetime').timedelta(days=1),
-        )
-        .group_by(Order.shipper_id)
-        .subquery()
-    )
-
-    # 应付（成本）部分 — payable invoices linked to same orders
-    cost_sub = (
-        db.query(
-            Order.shipper_id.label("customer_id"),
-            func.coalesce(func.sum(Invoice.total_amount), 0).label("total_payable"),
-        )
-        .outerjoin(
-            Invoice,
-            (Invoice.order_id == Order.id) & (Invoice.invoice_type == InvoiceType.PAYABLE),
-        )
-        .filter(
-            Order.created_at >= datetime.combine(start_date, datetime.min.time()),
-            Order.created_at < datetime.combine(end_date, datetime.max.time()) + __import__('datetime').timedelta(days=1),
-        )
-        .group_by(Order.shipper_id)
-        .subquery()
-    )
-
-    from sqlalchemy import select as sa_select
     # ── Single-pass aggregation: no N+1 ────────────────────────
     start_dt = datetime.combine(start_date, datetime.min.time())
-    end_dt = datetime.combine(end_date, datetime.max.time()) + __import__('datetime').timedelta(days=1)
+    end_dt = datetime.combine(end_date, datetime.max.time()) + timedelta(days=1)
 
     # Aggregate receivable invoices by customer_id in one query
     recv_agg = (
@@ -203,7 +156,7 @@ def generate_route_volume_report(
 
     date_filter = [
         Order.created_at >= datetime.combine(start_date, datetime.min.time()),
-        Order.created_at < datetime.combine(end_date, datetime.max.time()) + __import__('datetime').timedelta(days=1),
+        Order.created_at < datetime.combine(end_date, datetime.max.time()) + timedelta(days=1),
     ]
 
     # Group by route
@@ -228,7 +181,7 @@ def generate_route_volume_report(
 
     # ── Pre-aggregate revenue & transit per route in single queries ──
     start_dt = datetime.combine(start_date, datetime.min.time())
-    end_dt = datetime.combine(end_date, datetime.max.time()) + __import__('datetime').timedelta(days=1)
+    end_dt = datetime.combine(end_date, datetime.max.time()) + timedelta(days=1)
 
     # Revenue by (port_of_loading, port_of_discharge) — one query
     revenue_agg = (
@@ -252,7 +205,7 @@ def generate_route_volume_report(
             Order.port_of_loading,
             Order.port_of_discharge,
             func.avg(
-                (Shipment.arrived_at - Shipment.departed_at).cast(__import__('sqlalchemy').Float) / 86400.0
+                (Shipment.arrived_at - Shipment.departed_at).cast(sa.Float) / 86400.0
             ).label("avg_transit"),
         )
         .join(Shipment, Shipment.order_id == Order.id)
@@ -341,7 +294,7 @@ def generate_profit_report(
     if dimension == "customer":
         # ── Single-pass aggregation via subqueries (no N+1) ──────
         start_dt = datetime.combine(start_date, datetime.min.time())
-        end_dt = datetime.combine(end_date, datetime.max.time()) + __import__('datetime').timedelta(days=1)
+        end_dt = datetime.combine(end_date, datetime.max.time()) + timedelta(days=1)
 
         recv_agg = (
             db.query(
@@ -413,7 +366,7 @@ def generate_profit_report(
     elif dimension == "route":
         # ── Single-pass aggregation via subqueries (no N+1) ──────
         start_dt = datetime.combine(start_date, datetime.min.time())
-        end_dt = datetime.combine(end_date, datetime.max.time()) + __import__('datetime').timedelta(days=1)
+        end_dt = datetime.combine(end_date, datetime.max.time()) + timedelta(days=1)
 
         recv_agg = (
             db.query(
@@ -479,7 +432,7 @@ def generate_profit_report(
     elif dimension == "monthly":
         # ── Single-pass aggregation by month (no N+1) ───────────
         start_dt = datetime.combine(start_date, datetime.min.time())
-        end_dt = datetime.combine(end_date, datetime.max.time()) + __import__('datetime').timedelta(days=1)
+        end_dt = datetime.combine(end_date, datetime.max.time()) + timedelta(days=1)
 
         # Use strftime for cross-database compatibility (SQLite + PostgreSQL)
         month_col = func.strftime("%Y-%m", Order.created_at)
@@ -543,7 +496,7 @@ def generate_profit_report(
     elif dimension == "order":
         # ── Single-pass aggregation by order (no N+1) ───────────
         start_dt = datetime.combine(start_date, datetime.min.time())
-        end_dt = datetime.combine(end_date, datetime.max.time()) + __import__('datetime').timedelta(days=1)
+        end_dt = datetime.combine(end_date, datetime.max.time()) + timedelta(days=1)
 
         recv_agg = (
             db.query(
@@ -618,7 +571,7 @@ def generate_monthly_summary(
 
     # ── Single-pass aggregation by month (no N+1) ───────────
     start_dt = datetime.combine(start_date, datetime.min.time())
-    end_dt = datetime.combine(end_date, datetime.max.time()) + __import__('datetime').timedelta(days=1)
+    end_dt = datetime.combine(end_date, datetime.max.time()) + timedelta(days=1)
 
     # SQLite-compatible: extract year-month as string for grouping via strftime
     month_col = func.strftime("%Y-%m", Order.created_at)

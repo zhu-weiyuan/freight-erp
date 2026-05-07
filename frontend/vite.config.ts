@@ -29,4 +29,29 @@ export default defineConfig({
       },
     },
   },
+  build: {
+    chunkSizeWarningLimit: 1000,
+    rollupOptions: {
+      output: {
+        manualChunks(id) {
+          // Vue ecosystem
+          if (id.includes('/vue/') || id.includes('/vue-router/') || id.includes('/pinia/')) {
+            return 'vue-vendor';
+          }
+          // Element Plus (auto-imported components)
+          if (id.includes('element-plus') || id.includes('@element-plus/icons')) {
+            return 'element-plus';
+          }
+          // ECharts — large, should be lazy-loaded in chart pages
+          if (id.includes('echarts')) {
+            return 'echarts';
+          }
+          // HTTP + date utils
+          if (id.includes('axios') || id.includes('dayjs')) {
+            return 'utils';
+          }
+        },
+      },
+    },
+  },
 })
