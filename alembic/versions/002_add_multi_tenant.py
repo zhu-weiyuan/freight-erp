@@ -1,4 +1,4 @@
-"""add multi-tenant support — tenants table + tenant_id on all business tables
+"""add multi-tenant support - tenants table + tenant_id on all business tables
 
 Revision ID: 002_add_multi_tenant
 Revises: 001_initial_baseline
@@ -7,12 +7,13 @@ Create Date: 2026-05-06
 from typing import Sequence, Union
 
 from alembic import op
+from sqlalchemy.exc import OperationalError
 import sqlalchemy as sa
 
 
 # revision identifiers, used by Alembic.
 revision: str = '002_add_multi_tenant'
-down_revision: Union[str, None] = '001_initial_baseline'
+down_revision: Union[str, None] = '001_initial'
 branch_labels: Union[str, Sequence[str], None] = None
 depends_on: Union[str, Sequence[str], None] = None
 
@@ -80,7 +81,7 @@ def upgrade() -> None:
             op.create_foreign_key(
                 f"fk_{table_name}_tenant_id", table_name, "tenants", ["tenant_id"], ["id"]
             )
-        except Exception:
+        except OperationalError:
             # Table might not exist yet (e.g. credit_transactions) — skip silently
             pass
 
@@ -94,14 +95,14 @@ def downgrade() -> None:
                 op.drop_index(f"ix_{table_name}_tenant_id", table_name=table_name)
                 op.drop_column(table_name, "tenant_id")
                 op.drop_column(table_name, "is_tenant_admin")
-            except Exception:
+            except OperationalError:
                 pass
         else:
             try:
                 op.drop_constraint(f"fk_{table_name}_tenant_id", table_name, type_="foreignkey")
                 op.drop_index(f"ix_{table_name}_tenant_id", table_name=table_name)
                 op.drop_column(table_name, "tenant_id")
-            except Exception:
+            except OperationalError:
                 pass
 
     op.drop_table("tenants")
