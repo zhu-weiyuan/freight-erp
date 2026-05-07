@@ -1,0 +1,109 @@
+/* ─── Mobile Form Adaptation ───────────────────────────── */
+
+@media (max-width: 768px) {
+  /* Input height >= 44px for iOS touch-friendly */
+  .el-input__wrapper,
+  .el-textarea__inner,
+  .el-select .el-input__wrapper {
+    min-height: 44px !important;
+    padding: 0 12px !important;
+    border-radius: 8px !important;
+  }
+
+  .el-textarea__inner {
+    padding: 12px !important;
+  }
+
+  /* Button touch-friendly */
+  .el-button {
+    min-height: 44px !important;
+    padding: 12px 20px !important;
+    font-size: 15px !important;
+  }
+
+  .el-button--small {
+    min-height: 36px !important;
+    padding: 8px 14px !important;
+  }
+
+  /* DatePicker / TimePicker */
+  .el-date-editor.el-input,
+  .el-date-editor.el-input__wrapper {
+    min-height: 44px !important;
+  }
+
+  /* Form layout adjustments */
+  .el-form-item {
+    margin-bottom: 16px !important;
+  }
+
+  .el-form--inline {
+    display: flex !important;
+    flex-direction: column !important;
+  }
+
+  .el-form--inline .el-form-item {
+    display: block !important;
+    margin-right: 0 !important;
+    width: 100% !important;
+  }
+
+  /* Table responsive */
+  .el-table {
+    font-size: 13px !important;
+  }
+
+  .el-table th,
+  .el-table td {
+    padding: 8px 6px !important;
+  }
+
+  /* Card adjustments */
+  .el-card__body {
+    padding: 12px !important;
+  }
+
+  /* Dialog full-screen on mobile */
+  .el-dialog {
+    width: 95% !important;
+    max-width: 95% !important;
+    margin-top: 5vh !important;
+    max-height: 90vh !important;
+  }
+
+  .el-dialog__body {
+    max-height: 70vh !important;
+    overflow-y: auto !important;
+  }
+
+  /* Pagination compact */
+  .el-pagination {
+    justify-content: center !important;
+    flex-wrap: wrap !important;
+  }
+
+  /* Select dropdown wider */
+  .el-select-dropdown {
+    min-width: 200px !important;
+  }
+
+  /* Scrollbar thinner on mobile */
+  ::-webkit-scrollbar {
+    width: 4px !important;
+    height: 4px !important;
+  }
+
+  ::-webkit-scrollbar-thumb {
+    background: #c0c4cc !important;
+    border-radius: 2px !important;
+  }
+}
+
+/* ─── Safe Area (iPhone notch) ────────────────────────── */
+@supports (padding-bottom: env(safe-area-inset-bottom)) {
+  @media (max-width: 768px) {
+    body {
+      padding-bottom: env(safe-area-inset-bottom);
+    }
+  }
+}
