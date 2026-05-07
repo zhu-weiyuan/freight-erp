@@ -84,7 +84,13 @@
           </el-dropdown>
         </div>
       </el-header>
-      <el-main class="main"><router-view /></el-main>
+      <el-main class="main">
+      <router-view v-slot="{ Component }">
+        <transition name="fade" mode="out-in">
+          <component :is="Component" />
+        </transition>
+      </router-view>
+    </el-main>
     </div>
   </el-container>
 </template>
@@ -150,6 +156,8 @@ const handleCommand = (cmd: string) => { if (cmd === 'logout') userStore.logout(
 .user-info { display: flex; align-items: center; gap: 4px; cursor: pointer; color: #606266; }
 .mobile-title { font-size: 15px; font-weight: 500; color: #303133; }
 .main { background: #f0f2f5; padding: 16px; }
+.fade-enter-active, .fade-leave-active { transition: opacity 0.15s ease; }
+.fade-enter-from, .fade-leave-to { opacity: 0; }
 .drawer-overlay { position: fixed; inset: 0; background: rgba(0,0,0,0.5); z-index: 1999; }
 
 .mobile-only { display: none !important; }

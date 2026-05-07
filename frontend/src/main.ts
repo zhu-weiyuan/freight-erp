@@ -3,11 +3,11 @@ import { createPinia } from 'pinia'
 import ElementPlus from 'element-plus'
 import 'element-plus/dist/index.css'
 import zhCn from 'element-plus/es/locale/lang/zh-cn'
+import { ElMessage } from 'element-plus'
 
 import '@/assets/mobile.css'
 
 import App from './App.vue'
-import { RouterView, RouterLink } from 'vue-router'
 import router from './router'
 
 const app = createApp(App)
@@ -16,9 +16,18 @@ app.use(createPinia())
 app.use(router)
 app.use(ElementPlus, { locale: zhCn })
 
-// Explicitly register router components
-app.component('RouterView', RouterView)
-app.component('RouterLink', RouterLink)
+// Global error handler — prevent white screen on component errors
+app.config.errorHandler = (err, instance, info) => {
+  console.error('[Vue Error]', err)
+  console.error('[Component]', instance?.$?.type?.__name || 'unknown')
+  console.error('[Info]', info)
+  
+  // Show user-friendly error message
+  const msg = (err as Error).message || String(err)
+  if (!msg.includes('Chunk') && !msg.includes('Failed to fetch')) {
+    ElMessage.error(`页面加载失败: ${msg.slice(0, 100)}`)
+  }
+}
 
 app.mount('#app')
 

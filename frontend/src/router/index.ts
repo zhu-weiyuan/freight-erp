@@ -135,27 +135,25 @@ const router = createRouter({
 router.beforeEach(async (to, _from, next) => {
   const token = localStorage.getItem('token')
   if (!to.meta.public && !token) {
-    next('/login')
-  } else if (to.path === '/login' && token) {
-    next('/')
-  } else if (token && to.path !== '/login') {
-    // Ensure user info is loaded on page refresh
-    const { useUserStore } = await import('@/stores/user')
-    const userStore = useUserStore()
-    if (!userStore.userInfo) {
-      try {
-        await userStore.fetchUserInfo()
-      } catch {
-        // Token invalid — redirect to login
-        localStorage.removeItem('token')
-        next('/login')
-        return
-      }
-    }
-    next()
-  } else {
-    next()
+    return next({ path: '/login', replace: true })
   }
+  if (to.path === '/login' && token) {
+    return next({ path: '/', replace: true })
+  }
+  if (token && to.path !== '/login') {
+    try {
+      const { useUserStore } = await import('@/stores/user')
+      const userStore = useUserStore()
+      if (!userStore.userInfo) {
+        await userStore.fetchUserInfo()
+      }
+    } catch {
+      // Token invalid — redirect to login
+      localStorage.removeItem('token')
+      return next({ path: '/login', replace: true })
+    }
+  }
+  return next()
 })
 
 export default router

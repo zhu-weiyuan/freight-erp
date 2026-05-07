@@ -16,21 +16,54 @@
       </div>
     </transition>
 
-    <router-view />
+    <!-- Error boundary fallback -->
+    <div v-if="hasError" class="error-page">
+      <div style="text-align:center; padding: 60px 20px;">
+        <div style="font-size: 48px; margin-bottom: 16px;">⚠️</div>
+        <h2>页面加载出错</h2>
+        <p style="color: #909399; max-width: 500px; margin: 0 auto 20px;">{{ errorMsg }}</p>
+        <el-button type="primary" @click="reloadPage">重新加载</el-button>
+        <el-button @click="goLogin" style="margin-left: 12px;">返回登录</el-button>
+      </div>
+    </div>
 
-    <!-- Mobile Bottom Navigation -->
-    <BottomNav />
+    <template v-else>
+      <router-view />
 
-    <!-- PWA Install Prompt -->
-    <PwaInstallPrompt />
+      <!-- Mobile Bottom Navigation (hide on login) -->
+      <BottomNav v-if="!isLoginPage" />
+
+      <!-- PWA Install Prompt (hide on login) -->
+      <PwaInstallPrompt v-if="!isLoginPage" />
+    </template>
   </div>
 </template>
 
 <script setup lang="ts">
+import { ref, computed, provide } from 'vue'
+import { useRoute } from 'vue-router'
 import { WarningFilled, Check } from '@element-plus/icons-vue'
 import { useOnlineStatus } from '@/composables/useOnlineStatus'
 import BottomNav from '@/components/common/BottomNav.vue'
 import PwaInstallPrompt from '@/components/common/PwaInstallPrompt.vue'
+
+const route = useRoute()
+const hasError = ref(false)
+const errorMsg = ref('')
+
+// Error boundary provider pattern
+provide('app-error', { hasError, errorMsg })
+
+const isLoginPage = computed(() => route.path === '/login')
+
+function reloadPage() {
+  hasError.value = false
+  window.location.reload()
+}
+function goLogin() {
+  hasError.value = false
+  window.location.href = '/login'
+}
 
 const { showOfflineBanner, showReconnectToast } = useOnlineStatus()
 </script>
@@ -99,5 +132,14 @@ html, body {
 .fade-enter-from,
 .fade-leave-to {
   opacity: 0;
+}
+
+/* Error page */
+.error-page {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: #f5f7fa;
 }
 </style>
