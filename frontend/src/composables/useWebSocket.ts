@@ -9,17 +9,18 @@ interface Notification {
   read: boolean
 }
 
-const wsUrl = ref<string>('')
-const ws = ref<WebSocket | null>(null)
-const status = ref<'connected' | 'disconnected' | 'connecting'>('disconnected')
-const notifications = ref<Notification[]>([])
-const unreadCount = computed(() => notifications.value.filter(n => !n.read).length)
-
-let reconnectTimer: ReturnType<typeof setTimeout> | null = null
 const MAX_RECONNECT_DELAY = 30000
-let reconnectDelay = 1000
 
 export function useWebSocket() {
+  const wsUrl = ref<string>('')
+  const ws = ref<WebSocket | null>(null)
+  const status = ref<'connected' | 'disconnected' | 'connecting'>('disconnected')
+  const notifications = ref<Notification[]>([])
+  const unreadCount = computed(() => notifications.value.filter(n => !n.read).length)
+
+  let reconnectTimer: ReturnType<typeof setTimeout> | null = null
+  let reconnectDelay = 1000
+
   const connect = () => {
     const token = localStorage.getItem('token')
     if (!token) return
@@ -40,7 +41,7 @@ export function useWebSocket() {
     ws.value.onopen = () => {
       console.log('[WS] Connected')
       status.value = 'connected'
-      reconnectDelay = 1000 // Reset delay on successful connection
+      reconnectDelay = 1000
     }
 
     ws.value.onmessage = (event) => {
@@ -55,7 +56,6 @@ export function useWebSocket() {
           read: false,
         }
         notifications.value.unshift(notification)
-        // Keep max 50 notifications
         if (notifications.value.length > 50) {
           notifications.value = notifications.value.slice(0, 50)
         }

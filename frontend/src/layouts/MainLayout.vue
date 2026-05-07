@@ -73,7 +73,7 @@
           <el-dropdown @command="handleCommand">
             <span class="user-info">
               <el-icon><UserIcon/></el-icon>
-              <span class="desktop-only">{{ userStore.userInfo?.full_name || userStore.userInfo?.username || '用户' }}</span>
+              <span class="desktop-only">{{ (userStore.userInfo?.full_name) || (userStore.userInfo?.username) || '用户' }}</span>
               <el-icon class="desktop-only"><ArrowDown /></el-icon>
             </span>
             <template #dropdown>

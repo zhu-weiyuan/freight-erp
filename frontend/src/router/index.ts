@@ -143,14 +143,18 @@ router.beforeEach(async (to, _from, next) => {
   if (token && to.path !== '/login') {
     try {
       const { useUserStore } = await import('@/stores/user')
+      // Pinia may not be ready during HMR — guard against it
       const userStore = useUserStore()
-      if (!userStore.userInfo) {
+      if (userStore && !userStore.userInfo) {
         await userStore.fetchUserInfo()
       }
-    } catch {
-      // Token invalid — redirect to login
-      localStorage.removeItem('token')
-      return next({ path: '/login', replace: true })
+    } catch (e: any) {
+      // If error is NOT a Pinia initialization error, treat as auth failure
+      const msg = String(e)
+      if (!msg.includes('getActivePinia') && !msg.includes('Pinia')) {
+        localStorage.removeItem('token')
+        return next({ path: '/login', replace: true })
+      }
     }
   }
   return next()
