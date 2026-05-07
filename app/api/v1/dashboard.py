@@ -1,8 +1,7 @@
 """仪表盘路由。"""
-from datetime import datetime, timedelta
-from typing import Optional
+from datetime import datetime
 
-from fastapi import APIRouter, Depends, Query
+from fastapi import APIRouter, Depends
 from sqlalchemy import func
 from sqlalchemy.orm import Session
 
@@ -13,7 +12,6 @@ from ...models.user import User
 from ...models.order import Order, OrderStatus
 from ...models.invoice import Invoice, InvoiceStatus
 from ...models.customer import Customer
-from ...models.shipment import Shipment
 
 router = APIRouter()
 

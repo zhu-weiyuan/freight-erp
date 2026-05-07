@@ -1,7 +1,7 @@
 """单证管理路由。"""
 import os
 import uuid
-from datetime import date, datetime
+from datetime import datetime
 from typing import Optional
 
 from fastapi import APIRouter, Depends, HTTPException, status
@@ -14,7 +14,6 @@ from ...schemas.document import (
     DocumentCreate, DocumentUpdate, DocumentResponse,
     GeneratePDFRequest, GeneratePDFResponse,
 )
-from ...core.security import get_current_user
 from ...core.permissions import require_permission
 from ...core.tenant import tenant_aware_query, inject_tenant_on_create
 from ...models.user import User

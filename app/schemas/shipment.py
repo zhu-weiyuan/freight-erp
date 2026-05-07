@@ -1,6 +1,6 @@
 """货运跟踪 Pydantic 模型。"""
 from datetime import datetime, date
-from typing import Optional, List
+from typing import Optional
 from pydantic import BaseModel, ConfigDict
 
 from ..models.shipment import ShipmentStatus

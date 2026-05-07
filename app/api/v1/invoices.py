@@ -10,10 +10,8 @@ from ...database import get_db
 from ...models.invoice import Invoice, InvoiceLine
 from ...schemas.invoice import (
     InvoiceCreate, InvoiceUpdate, InvoiceResponse, InvoiceListResponse,
-    InvoiceLineCreate, InvoiceLineResponse,
     PaymentRecord,
 )
-from ...core.security import get_current_user
 from ...core.permissions import require_permission
 from ...core.tenant import tenant_aware_query, inject_tenant_on_create
 from ...models.user import User

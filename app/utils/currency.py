@@ -1,6 +1,4 @@
 """汇率工具。"""
-from datetime import date
-from typing import Optional
 
 # Simplified exchange rates (in production, use API like exchangerate-api)
 _BASE_RATES: dict[str, float] = {

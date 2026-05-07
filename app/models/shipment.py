@@ -1,6 +1,6 @@
 """货运与船期管理模型。"""
-from datetime import datetime, date
-from sqlalchemy import Column, Integer, String, Float, DateTime, ForeignKey, Date, Text, Enum as SAEnum
+from datetime import datetime
+from sqlalchemy import Column, Integer, String, DateTime, ForeignKey, Date, Text, Enum as SAEnum
 from sqlalchemy.orm import relationship
 
 from ..database import Base

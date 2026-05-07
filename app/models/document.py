@@ -1,5 +1,5 @@
 """单证管理模型（提单、报关单等）。"""
-from datetime import datetime, date
+from datetime import datetime
 from sqlalchemy import Column, Integer, String, Float, DateTime, ForeignKey, Date, Text, Enum as SAEnum
 from sqlalchemy.orm import relationship
 

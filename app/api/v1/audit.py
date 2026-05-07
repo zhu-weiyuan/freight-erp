@@ -9,7 +9,7 @@ from ...database import get_db
 from ...models.audit import AuditLog
 from ...schemas.audit import AuditLogResponse, AuditLogListResponse
 from .auth import _get_current_user
-from ...core.tenant import tenant_aware_query, get_current_tenant_id, is_super_admin
+from ...core.tenant import tenant_aware_query
 from ...models.user import User
 
 router = APIRouter()

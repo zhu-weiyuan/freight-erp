@@ -13,7 +13,7 @@ from ...schemas.tenant import (
 from datetime import datetime
 
 from ...schemas.tenant_invite import (
-    InviteCreate, InviteAccept, InviteResponse, InviteListResponse, InviteDetailResponse,
+    InviteCreate, InviteAccept, InviteResponse, InviteListResponse,
 )
 from ...schemas.user import Token
 from ...core.security import get_current_user, get_password_hash, create_access_token

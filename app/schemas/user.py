@@ -1,5 +1,5 @@
 """用户相关 Pydantic 模型。"""
-from datetime import datetime, date
+from datetime import datetime
 from typing import Optional
 from pydantic import BaseModel, ConfigDict, EmailStr, Field
 

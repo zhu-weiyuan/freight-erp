@@ -1,7 +1,6 @@
 """PDF 单证生成器（提单、装箱单、报关委托书模板）。支持中英文。"""
 import io
 import os
-from datetime import date, datetime
 from typing import Optional
 
 from reportlab.lib.pagesizes import A4

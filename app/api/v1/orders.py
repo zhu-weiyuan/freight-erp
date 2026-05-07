@@ -8,11 +8,9 @@ from ...database import get_db
 from ...models.order import Order
 from ...schemas.order import (
     OrderCreate, OrderUpdate, OrderResponse, OrderListResponse,
-    OrderItemCreate, OrderItemResponse,
 )
-from ...core.security import get_current_user
 from ...core.permissions import require_permission
-from ...core.tenant import tenant_aware_query, inject_tenant_on_create
+from ...core.tenant import tenant_aware_query
 from ...models.user import User
 from ...core.notifications import notify_order_status_changed
 from ...services.order_service import OrderService

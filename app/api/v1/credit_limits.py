@@ -1,5 +1,4 @@
 """信用额度管理路由。"""
-from typing import Optional
 
 from fastapi import APIRouter, Depends, Query, HTTPException
 
@@ -11,7 +10,6 @@ from ...schemas.credit_limit import (
     CreditLimitCreate,
     CreditLimitUpdate,
     CreditLimitResponse,
-    CreditTransactionResponse,
     CreditCheckResult,
 )
 

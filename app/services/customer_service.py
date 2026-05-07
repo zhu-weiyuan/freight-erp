@@ -1,6 +1,6 @@
 """客户管理业务逻辑。"""
 from sqlalchemy.orm import Session
-from ..models.customer import Customer, CustomerContact, FollowUpRecord
+from ..models.customer import Customer, CustomerContact
 from ..core.tenant import tenant_aware_query, inject_tenant_on_create
 
 

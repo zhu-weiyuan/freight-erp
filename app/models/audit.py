@@ -1,6 +1,5 @@
 """审计日志数据模型。"""
 import enum
-from datetime import datetime
 
 from sqlalchemy import Column, Integer, String, Text, DateTime, ForeignKey, Index
 from sqlalchemy.sql import func

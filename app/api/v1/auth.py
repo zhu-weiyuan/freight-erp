@@ -1,8 +1,7 @@
 """认证路由。"""
 from datetime import datetime
-from typing import Optional
 
-from fastapi import APIRouter, Depends, Header, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
 
 from ...database import get_db
@@ -11,7 +10,6 @@ from ...core.security import (
     verify_password,
     get_password_hash,
     create_access_token,
-    decode_access_token,
     get_current_user as _get_current_user,
 )
 from ...schemas.user import (

@@ -1,5 +1,5 @@
 """信用额度管理服务层。"""
-from typing import List, Optional
+from typing import Optional
 
 from sqlalchemy.orm import Session
 

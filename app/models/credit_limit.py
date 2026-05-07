@@ -1,6 +1,6 @@
 """客户信用额度管理模型。"""
-from datetime import datetime, date
-from sqlalchemy import Column, Integer, String, Float, DateTime, Date, Text, ForeignKey, Enum as SAEnum
+from datetime import datetime
+from sqlalchemy import Column, Integer, String, Float, DateTime, Text, ForeignKey, Enum as SAEnum
 
 from ..database import Base
 import enum

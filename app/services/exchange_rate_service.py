@@ -2,9 +2,6 @@
 from datetime import date, datetime
 from typing import Dict, List, Optional
 
-from datetime import date as date_type
-from typing import Dict, List, Optional
-
 from sqlalchemy import desc
 from sqlalchemy.orm import Session
 
@@ -114,7 +111,7 @@ class ExchangeRateService:
             .first()
         )
 
-    def get_rate_on_date(self, base: str, target: str, on_date: date_type) -> Optional[ExchangeRate]:
+    def get_rate_on_date(self, base: str, target: str, on_date: date) -> Optional[ExchangeRate]:
         """获取指定日期的汇率（精确匹配或最近的前一个日期）。"""
         # 先尝试精确匹配
         rate = (

@@ -11,8 +11,8 @@ import sqlalchemy as sa
 from sqlalchemy.orm import Session
 
 from ..models.customer import Customer
-from ..models.order import Order, OrderStatus
-from ..models.invoice import Invoice, InvoiceType, InvoiceLine
+from ..models.order import Order
+from ..models.invoice import Invoice, InvoiceType
 from ..models.shipment import Shipment
 
 

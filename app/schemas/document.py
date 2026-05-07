@@ -1,6 +1,6 @@
 """单证管理 Pydantic 模型。"""
 from datetime import datetime, date
-from typing import Optional, List
+from typing import Optional
 from pydantic import BaseModel, ConfigDict, Field
 
 from ..models.document import DocumentType, DocumentStatus

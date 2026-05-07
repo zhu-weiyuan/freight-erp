@@ -6,7 +6,6 @@ from fastapi import APIRouter, Depends, Query, HTTPException
 from ...database import get_db
 from ...core.security import get_current_user
 from ...models.user import User
-from ...models.exchange_rate import Currency
 from ...services.exchange_rate_service import ExchangeRateService
 from ...schemas.exchange_rate import (
     CurrencyCreate,

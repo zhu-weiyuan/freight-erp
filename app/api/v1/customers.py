@@ -11,7 +11,6 @@ from ...schemas.customer import (
     ContactCreate, ContactResponse,
     FollowUpCreate, FollowUpResponse,
 )
-from ...core.security import get_current_user
 from ...core.permissions import require_permission
 from ...core.tenant import tenant_aware_query, inject_tenant_on_create
 from ...models.user import User

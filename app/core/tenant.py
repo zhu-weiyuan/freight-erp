@@ -39,7 +39,6 @@ def require_tenant_id() -> int:
 # ─── Tenant-aware Query Helper ────────────────────────────────
 
 from sqlalchemy.orm import Session, Query as SAQuery
-from sqlalchemy.orm.query import Query
 
 # Model 类名 → 是否需要 tenant 隔离
 # super_admin 可以绕过

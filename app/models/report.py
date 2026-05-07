@@ -1,7 +1,6 @@
 """数据分析报表模型。"""
-from datetime import datetime, date
-from sqlalchemy import Column, Integer, String, Float, DateTime, Date, Text, ForeignKey, Enum as SAEnum
-from sqlalchemy.orm import relationship
+from datetime import datetime
+from sqlalchemy import Column, Integer, DateTime, Date, Text, ForeignKey, Enum as SAEnum
 
 from ..database import Base
 import enum

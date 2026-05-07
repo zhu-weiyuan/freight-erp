@@ -3,7 +3,7 @@ from typing import List, Optional
 
 from sqlalchemy.orm import Session
 
-from ..models.charge_template import ChargeTemplate, ChargeCategory, ChargeUnit
+from ..models.charge_template import ChargeTemplate, ChargeCategory
 from ..core.tenant import tenant_aware_query, inject_tenant_on_create
 
 

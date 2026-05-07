@@ -1,5 +1,5 @@
 """数据分析报表 Pydantic 模型。"""
-from datetime import date, datetime
+from datetime import date
 from typing import Optional, List
 from pydantic import BaseModel, Field
 

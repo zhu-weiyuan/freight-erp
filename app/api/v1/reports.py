@@ -9,14 +9,13 @@ from fastapi.responses import Response
 
 from ...database import get_db
 from ...core.security import get_current_user
-from ...core.tenant import get_current_tenant_id, is_super_admin
+from ...core.tenant import tenant_aware_query
 from ...models.user import User
 from ...services.report_service import (
     generate_customer_revenue_report,
     generate_route_volume_report,
     generate_profit_report,
     generate_monthly_summary,
-    save_report_snapshot,
     export_report_to_excel,
 )
 from ...schemas.report import (

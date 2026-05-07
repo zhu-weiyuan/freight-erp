@@ -1,5 +1,5 @@
 """RBAC 权限控制。"""
-from typing import Optional, Set
+from typing import Set
 
 from fastapi import Depends, HTTPException, status
 
