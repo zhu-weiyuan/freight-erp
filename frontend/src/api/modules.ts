@@ -186,4 +186,44 @@ export const listTenantUsers = (tenantId: number, params?: {
   limit?: number
 }) => api.get(`/tenants/${tenantId}/users`, { params })
 
+// ─── Charge Templates ──────────────────────────────────────
+
+/** 费用模板列表 */
+export const listChargeTemplates = (params: {
+  skip?: number
+  limit?: number
+  category?: string
+  invoice_type?: string
+  keyword?: string
+}) => api.get('/charge-templates/', { params })
+
+/** 费用分类选项 */
+export const getChargeCategories = () =>
+  api.get('/charge-templates/categories')
+
+/** 创建费用模板 */
+export const createChargeTemplate = (data: {
+  name: string
+  category: string
+  invoice_type: string
+  unit_price: number
+  currency?: string
+  unit?: string
+  description?: string
+}) => api.post('/charge-templates/', data)
+
+/** 更新费用模板 */
+export const updateChargeTemplate = (id: number, data: any) =>
+  api.put(`/charge-templates/${id}`, data)
+
+/** 删除费用模板 */
+export const deleteChargeTemplate = (id: number) =>
+  api.delete(`/charge-templates/${id}`)
+
+/** 应用模板生成发票行 */
+export const applyChargeTemplates = (data: {
+  template_ids: number[]
+  quantity?: number
+}) => api.post('/charge-templates/apply', data)
+
 

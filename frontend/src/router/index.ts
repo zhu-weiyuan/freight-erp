@@ -50,6 +50,12 @@ const routes: RouteRecordRaw[] = [
         meta: { title: '费用结算', icon: 'Money' },
       },
       {
+        path: 'charge-templates',
+        name: 'ChargeTemplates',
+        component: () => import('@/views/billing/ChargeTemplateList.vue'),
+        meta: { title: '费用模板', icon: 'PriceTag' },
+      },
+      {
         path: 'shipments',
         name: 'Shipments',
         component: () => import('@/views/shipments/ScheduleList.vue'),

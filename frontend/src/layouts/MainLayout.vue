@@ -71,18 +71,19 @@
 import { ref, computed, onMounted, onBeforeUnmount } from 'vue'
 import { useRoute } from 'vue-router'
 import { useUserStore } from '@/stores/user'
-import { Odometer, User, List, Money, Van, Document, Files, DocumentCopy, DataAnalysis, Suitcase, Fold, Expand, ArrowDown, Menu } from '@element-plus/icons-vue'
+import { Odometer, User, List, Money, Van, Document, Files, DocumentCopy, DataAnalysis, Suitcase, PriceTag, Fold, Expand, ArrowDown, Menu } from '@element-plus/icons-vue'
 import NotificationBell from '@/components/NotificationBell.vue'
 
 // Reusable menu items component
 const MenuItems = {
-  components: { Odometer, User, List, Money, Van, Document, Files, DocumentCopy, DataAnalysis, Suitcase },
+  components: { Odometer, User, List, Money, Van, Document, Files, DocumentCopy, DataAnalysis, Suitcase, PriceTag },
   props: ['isSuperAdmin'],
   template: `
     <el-menu-item index="/dashboard"><el-icon><Odometer/></el-icon><template #title>仪表盘</template></el-menu-item>
     <el-menu-item index="/customers"><el-icon><User/></el-icon><template #title>客户管理</template></el-menu-item>
     <el-menu-item index="/orders"><el-icon><List/></el-icon><template #title>订单管理</template></el-menu-item>
     <el-menu-item index="/billing"><el-icon><Money/></el-icon><template #title>费用结算</template></el-menu-item>
+    <el-menu-item index="/charge-templates"><el-icon><PriceTag/></el-icon><template #title>费用模板</template></el-menu-item>
     <el-menu-item index="/shipments"><el-icon><Van/></el-icon><template #title>船期管理</template></el-menu-item>
     <el-menu-item index="/invoices"><el-icon><Document/></el-icon><template #title>发票管理</template></el-menu-item>
     <el-menu-item index="/documents"><el-icon><Files/></el-icon><template #title>单证管理</template></el-menu-item>
