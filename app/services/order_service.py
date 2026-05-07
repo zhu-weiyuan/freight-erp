@@ -60,11 +60,20 @@ class OrderService:
                 f"允许的状态: {[s.value for s in allowed]}"
             )
 
+        old_status = order.status
         order.status = new_status
         if operator_id:
             order.operator_id = operator_id
         self.db.commit()
         self.db.refresh(order)
+        # Fire notification for status change (best-effort, non-blocking)
+        try:
+            from ..core.notifications import notify_order_status_changed_sync
+            notify_order_status_changed_sync(
+                order.order_no, old_status.value, new_status.value, operator_id
+            )
+        except Exception:
+            pass  # Notification is best-effort
         return order
 
     def get_orders_by_status(self, status: OrderStatus, page: int = 1, page_size: int = 50):

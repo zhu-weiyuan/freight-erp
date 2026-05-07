@@ -130,3 +130,66 @@ async def notify_system(message: str):
         "title": "系统通知",
         "message": message,
     })
+
+
+# ── Sync wrappers for use in non-async contexts (tasks, services) ──
+
+def _fire_and_forget(coro):
+    """Run an async notification coroutine without blocking.
+    
+    Uses asyncio.run() in a fire-and-forget pattern. If the WebSocket
+    manager has no active connections, it silently does nothing.
+    Errors are swallowed — notifications are best-effort.
+    """
+    import asyncio
+    try:
+        # Check if there's already a running event loop
+        loop = asyncio.get_running_loop()
+        if loop is not None:
+            # We're inside an async context (e.g., during request handling)
+            asyncio.ensure_future(coro, loop=loop)
+        else:
+            # Sync context (e.g., background task)
+            asyncio.run(coro)
+    except Exception:
+        pass  # Best-effort notifications
+
+
+def notify_order_status_changed_sync(order_no: str, old_status: str, new_status: str, user_id=None):
+    """Sync wrapper for notify_order_status_changed."""
+    _fire_and_forget(notify_order_status_changed(order_no, old_status, new_status, user_id))
+
+
+def notify_invoice_created_sync(invoice_no: str, amount: float, currency="USD", user_id=None):
+    """Sync wrapper for notify_invoice_created."""
+    _fire_and_forget(notify_invoice_created(invoice_no, amount, currency, user_id))
+
+
+def notify_shipment_updated_sync(shipment_no: str, event: str, user_id=None):
+    """Sync wrapper for notify_shipment_updated."""
+    _fire_and_forget(notify_shipment_updated(shipment_no, event, user_id))
+
+
+def notify_document_generated_sync(doc_no: str, doc_type: str, user_id=None):
+    """Sync wrapper for notify_document_generated."""
+    _fire_and_forget(notify_document_generated(doc_no, doc_type, user_id))
+
+
+def notify_ship_schedule_warning_sync(order_no: str, etd: str, hours_left: int, user_id=None):
+    """Sync wrapper for notify_ship_schedule_warning."""
+    _fire_and_forget(notify_ship_schedule_warning(order_no, etd, hours_left, user_id))
+
+
+def notify_cutoff_warning_sync(order_no: str, cutoff_time: str, schedule_name="", user_id=None):
+    """Sync wrapper for notify_cutoff_warning."""
+    _fire_and_forget(notify_cutoff_warning(order_no, cutoff_time, schedule_name, user_id))
+
+
+def notify_overdue_invoice_sync(invoice_no: str, amount: float, currency="USD", days_overdue=0, user_id=None):
+    """Sync wrapper for notify_overdue_invoice."""
+    _fire_and_forget(notify_overdue_invoice(invoice_no, amount, currency, days_overdue, user_id))
+
+
+def notify_credit_warning_sync(customer_name: str, usage_pct: float, limit: float, currency="USD", user_id=None):
+    """Sync wrapper for notify_credit_warning."""
+    _fire_and_forget(notify_credit_warning(customer_name, usage_pct, limit, currency, user_id))

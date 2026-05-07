@@ -21,7 +21,7 @@ from app.database import engine, SessionLocal, Base
 from app.models import (  # noqa: F401
     tenant, user, customer, order, shipment, invoice,
     document, audit, report, charge_template,
-    exchange_rate, credit_limit,
+    exchange_rate, credit_limit, tenant_invite,
 )
 
 # Create tables IMMEDIATELY at module import time (before any test runs)

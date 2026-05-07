@@ -53,6 +53,15 @@ class InvoiceService:
             invoice.status = InvoiceStatus.PARTIALLY_PAID
         self.db.commit()
         self.db.refresh(invoice)
+        # Fire notification for new invoice (best-effort, non-blocking)
+        try:
+            from ..core.notifications import notify_invoice_created_sync
+            notify_invoice_created_sync(
+                invoice.invoice_no, invoice.total_amount,
+                getattr(invoice, 'currency', 'USD'), created_by
+            )
+        except Exception:
+            pass  # Notification is best-effort
         return invoice
 
     def check_overdue(self):
@@ -67,7 +76,18 @@ class InvoiceService:
             )
             .all()
         )
+        notified = 0
         for inv in overdue:
             inv.status = InvoiceStatus.OVERDUE
+            days_overdue = (today - inv.due_date).days if inv.due_date else 0
+            try:
+                from ..core.notifications import notify_overdue_invoice_sync
+                notify_overdue_invoice_sync(
+                    inv.invoice_no, inv.total_amount,
+                    getattr(inv, 'currency', 'USD'), days_overdue
+                )
+                notified += 1
+            except Exception:
+                pass  # Best-effort
         self.db.commit()
         return len(overdue)
