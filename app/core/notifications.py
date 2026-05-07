@@ -143,13 +143,15 @@ def _fire_and_forget(coro):
     """
     import asyncio
     try:
-        # Check if there's already a running event loop
         loop = asyncio.get_running_loop()
+    except RuntimeError:
+        loop = None
+    try:
         if loop is not None:
             # We're inside an async context (e.g., during request handling)
             asyncio.ensure_future(coro, loop=loop)
         else:
-            # Sync context (e.g., background task)
+            # Sync context (e.g., background task) — run in fresh event loop
             asyncio.run(coro)
     except Exception:
         pass  # Best-effort notifications
