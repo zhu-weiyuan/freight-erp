@@ -6,8 +6,11 @@ DATABASE_URL MUST be set BEFORE importing any app modules.
 import os
 import tempfile
 _test_db_path = os.path.join(tempfile.gettempdir(), "freightflow_test.db")
-if os.path.exists(_test_db_path):
-    os.remove(_test_db_path)
+try:
+    if os.path.exists(_test_db_path):
+        os.remove(_test_db_path)
+except PermissionError:
+    _test_db_path = os.path.join(tempfile.gettempdir(), f"freightflow_test_{os.getpid()}.db")
 os.environ["DATABASE_URL"] = f"sqlite:///{_test_db_path}"
 os.environ["SECRET_KEY"] = "test-secret-key-for-testing-purposes-only-1234567890"
 
