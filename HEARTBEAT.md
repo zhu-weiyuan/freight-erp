@@ -1,9 +1,9 @@
 # FreightFlow ERP — 项目心跳检查清单
 
 ## 当前状态 (2026-05-08)
-- **Phase:** 11 完成（通知中心持久化 + API + 前端）
-- **测试:** 339 pass, ~89% coverage
-- **最新提交:** `c796f05`
+- **Phase:** 12 完成（通知桥接 + 搜索修复）
+- **测试:** 401 pass, ~89% coverage
+- **最新提交:** `bbaaff9`
 
 ## 下次运行检查项
 - [ ] git status / git log — 确认无未提交变更
@@ -16,7 +16,7 @@
 - [ ] 移动端 API 适配增强（已有基础版，需补充更多精简接口）
 
 ### P1 — 业务逻辑完善
-- [ ] WebSocket 通知与持久化通知联动（创建 WebSocket 消息时自动写入 Notification 表）
+- [x] WebSocket 通知与持久化通知联动 ✅ (Phase 12)
 - [ ] 前端 E2E 测试（Playwright/Cypress）
 
 ### P2 — 后续迭代
@@ -27,9 +27,9 @@
 ## Heartbeat State
 ```json
 {
-  "lastRun": "2026-05-08T16:34:00+08:00",
-  "lastPhase": 11,
-  "lastTestCount": 339,
+  "lastRun": "2026-05-08T20:11:00+08:00",
+  "lastPhase": 12,
+  "lastTestCount": 401,
   "lastCoverage": "~89%"
 }
 ```

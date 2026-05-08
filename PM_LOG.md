@@ -3,7 +3,43 @@
 ## 项目概览
 - **技术栈：** FastAPI + SQLAlchemy + SQLite → PostgreSQL | Vue 3 + TS + Element Plus | Docker Compose
 - **路径：** `C:\Users\Administrator\.openclaw\workspace\freight-erp`
-- **分支：** master | **最新提交：** `5ebe810` (2026-05-08)
+- **分支：** master | **最新提交：** `bbaaff9` (2026-05-08)
+
+---
+
+## Phase 12 — 通知桥接 + 搜索修复 (2026-05-08)
+
+### 变更内容
+| # | 描述 | Commit |
+|---|------|--------|
+| 1 | search_service.py: enum `.value` 安全访问（兼容 SQLite 存字符串） | `bbaaff9` |
+| 2 | search_service.py: 订单搜索增加港口字段（port_of_loading/discharge） | `bbaaff9` |
+| 3 | tasks.py: 4个后台任务改用 notification_bridge 桥接函数 | `bbaaff9` |
+| 4 | invoice_service.py: 逾期通知改用桥接函数 | `bbaaff9` |
+| 5 | 测试修复: search_service 断言修正 + 新增测试文件提交 | `bbaaff9` |
+
+### 通知桥接详情
+**问题：** tasks.py 中的后台任务使用 `notifications.py` 的 sync wrapper，仅推送 WebSocket 实时消息，不写入 Notification 持久化表。用户离线时无法收到通知。
+
+**解决：** 改为使用 `notification_bridge.py` 中的桥接函数，同时执行：
+1. WebSocket 实时推送（在线用户即时收到）
+2. 写入 Notification 持久化记录（离线后查看）
+
+**涉及的任务：**
+- `check_upcoming_cutoffs()` → `notify_cutoff_warning_bridged()` — 截关提醒
+- `check_ship_schedule_warnings()` → `notify_ship_schedule_warning_bridged()` — 船期预警
+- `check_credit_limit_warnings()` → `notify_credit_warning_bridged()` — 信用额度预警
+- `invoice_service.check_overdue()` → `notify_overdue_invoice_bridged()` — 逾期发票通知
+
+### Bug 修复
+- **search_service.py**: `transport_mode.value` / `status.value` 在 SQLite 中字段可能存储为普通字符串而非枚举 → AttributeError
+  - 修复：`hasattr(x, 'value')` 守卫，兼容两种存储方式
+- **搜索缺失港口字段**: 订单搜索未包含 port_of_loading/port_of_discharge → 按港口搜不到结果
+- **测试断言**: `test_search_by_name` 关键词与数据不连续匹配 → 修正为合理关键词
+
+### 测试
+- **总测试数**: 396 pass / 5 fail → **401 pass / 0 fail** (+5)
+- **新增提交文件**: notification_bridge.py, document_service.py, test_ratelimit.py, test_search_service.py, test_tenant_middleware.py, test_websocket_manager.py
 
 ---
 
@@ -24,6 +60,7 @@
 | Phase 9 | Alembic修复 + 代码质量清理(未使用导入) | ✅ | 299 pass | 87% |
 | Phase 10 | 全局搜索 + 租户配额管理 | ✅ | 322 pass | ~88% |
 | Phase 11 | 通知中心（持久化存储/API/前端）+ Bug修复 | ✅ | 339 pass | ~89% |
+| Phase 12 | 通知桥接(tasks→持久化) + 搜索服务修复 | ✅ | 401 pass | ~89% |
 
 ---
 
