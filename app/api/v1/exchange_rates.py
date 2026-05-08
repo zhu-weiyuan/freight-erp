@@ -18,6 +18,11 @@ from ...schemas.exchange_rate import (
     CurrencyConvertRequest,
     CurrencyConvertResponse,
 )
+from ...schemas.exchange_rate_sync import (
+    SyncResult,
+    SyncStatus,
+    SourceInfo,
+)
 
 router = APIRouter()
 
@@ -169,3 +174,68 @@ def convert_currency(
         return result
     except ValueError as e:
         raise HTTPException(400, str(e))
+
+
+# ─── 汇率同步 ──────────────────────────────────────
+
+@router.post("/sync", response_model=SyncResult)
+def sync_exchange_rates(
+    target_currencies: Optional[list[str]] = Query(None, description="目标货币列表，默认全部常用货币"),
+    db=Depends(get_db),
+    _user: User = Depends(get_current_user),
+):
+    """从外部 API 同步最新汇率。
+
+    - 优先使用配置的数据源（环境变量 EXCHANGE_RATE_SOURCE）
+    - 失败时自动尝试其他数据源
+    - 所有 API 失败时使用内置回退值
+    - 幂等操作：同一天不会产生重复记录
+    """
+    from ...services.exchange_rate_sync import ExchangeRateSyncService
+    sync = ExchangeRateSyncService(db)
+    try:
+        return sync.sync_from_api(target_currencies)
+    finally:
+        sync.close()
+
+
+@router.post("/sync/fallback", response_model=SyncResult)
+def sync_fallback_rates(
+    target_currencies: Optional[list[str]] = Query(None, description="目标货币列表，默认全部常用货币"),
+    db=Depends(get_db),
+    _user: User = Depends(get_current_user),
+):
+    """使用内置回退汇率同步（当外部 API 不可用时）。"""
+    from ...services.exchange_rate_sync import ExchangeRateSyncService
+    sync = ExchangeRateSyncService(db)
+    try:
+        return sync.sync_fallback(target_currencies)
+    finally:
+        sync.close()
+
+
+@router.get("/sync/status", response_model=SyncStatus)
+def get_sync_status(
+    db=Depends(get_db),
+    _user: User = Depends(get_current_user),
+):
+    """查看汇率同步状态（今天哪些货币已有汇率，哪些缺失）。"""
+    from ...services.exchange_rate_sync import ExchangeRateSyncService
+    sync = ExchangeRateSyncService(db)
+    try:
+        return sync.get_sync_status()
+    finally:
+        sync.close()
+
+
+@router.get("/sync/sources", response_model=list[SourceInfo])
+def list_sync_sources(
+    _user: User = Depends(get_current_user),
+):
+    """获取可用的汇率数据源列表。"""
+    from ...services.exchange_rate_sync import ExchangeRateSyncService
+    sync = ExchangeRateSyncService()
+    try:
+        return sync.get_supported_sources()
+    finally:
+        sync.close()

@@ -48,6 +48,10 @@ def _lazy_celery():
                 "task": "app.tasks.check_credit_limit_warnings",
                 "schedule": 43200,  # Every 12h
             },
+            "sync-exchange-rates": {
+                "task": "app.tasks.sync_exchange_rates",
+                "schedule": 43200,  # Every 12h
+            },
         },
     )
     return celery_app
@@ -275,11 +279,30 @@ def generate_report(report_type: str, params: dict = None):
     return _generate_report_impl(report_type, params)
 
 
+def sync_exchange_rates():
+    """定时同步汇率 — 从外部 API 获取最新汇率并存储。"""
+    from app.database import SessionLocal
+    from app.services.exchange_rate_sync import ExchangeRateSyncService
+
+    db = SessionLocal()
+    try:
+        sync = ExchangeRateSyncService(db)
+        result = sync.sync_from_api()
+        print(f"[task] Exchange rate sync: {result['synced']} rates from {result['source']}")
+        return result
+    except Exception as e:
+        print(f"[task] Exchange rate sync failed: {e}")
+        return {"error": str(e)}
+    finally:
+        db.close()
+
+
 # ── Register as Celery tasks if available ───────────────────────
 try:
     app = _lazy_celery()
     check_overdue_invoices = app.task(_check_overdue_invoices_impl)
     check_upcoming_cutoffs = app.task(_check_upcoming_cutoffs_impl)
     generate_report = app.task(_generate_report_impl)  # type: ignore
+    sync_exchange_rates_task = app.task(sync_exchange_rates)  # type: ignore
 except ImportError:
     pass  # Functions above remain plain callables when Celery is absent
