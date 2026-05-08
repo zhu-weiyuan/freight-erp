@@ -672,3 +672,228 @@ def test_report_service_empty_period(db_session):
     # monthly_summary generates month buckets even without data; check values are zero
     for item in r4["items"]:
         assert item["order_count"] == 0
+
+
+# ─── 订单状态分析报表测试 ──────────────────────────────────────
+
+def test_order_status_quick(client, admin_jwt):
+    """快捷查询：订单状态分析。"""
+    resp = client.get(
+        "/api/v1/reports/order-status?months=3",
+        headers={"Authorization": f"Bearer {admin_jwt}"},
+    )
+    assert resp.status_code == 200
+    data = resp.json()
+    assert "status_distribution" in data
+    assert "stage_durations" in data
+    assert "total_orders" in data
+    assert "transport_mode_breakdown" in data
+
+
+def test_order_status_post(client, admin_jwt):
+    """POST 订单状态分析报表。"""
+    end = date.today()
+    start = end - timedelta(days=90)
+    resp = client.post(
+        "/api/v1/reports/order-status",
+        json={
+            "start_date": start.isoformat(),
+            "end_date": end.isoformat(),
+        },
+        headers={"Authorization": f"Bearer {admin_jwt}"},
+    )
+    assert resp.status_code == 200
+    data = resp.json()
+    assert data["start_date"] == start.isoformat()
+    assert data["end_date"] == end.isoformat()
+    assert isinstance(data["status_distribution"], list)
+    for item in data["status_distribution"]:
+        assert "status" in item
+        assert "status_cn" in item
+        assert "count" in item
+        assert "percentage" in item
+
+
+def test_order_status_transport_mode_filter(client, admin_jwt):
+    """订单状态分析：按运输方式过滤。"""
+    end = date.today()
+    start = end - timedelta(days=90)
+    resp = client.post(
+        "/api/v1/reports/order-status",
+        json={
+            "start_date": start.isoformat(),
+            "end_date": end.isoformat(),
+            "transport_mode": "sea",
+        },
+        headers={"Authorization": f"Bearer {admin_jwt}"},
+    )
+    assert resp.status_code == 200
+
+
+def test_order_status_empty_period(client, admin_jwt):
+    """订单状态分析：空时间段返回零值。"""
+    future = date.today().replace(year=date.today().year + 5)
+    resp = client.post(
+        "/api/v1/reports/order-status",
+        json={
+            "start_date": future.isoformat(),
+            "end_date": (future + timedelta(days=30)).isoformat(),
+        },
+        headers={"Authorization": f"Bearer {admin_jwt}"},
+    )
+    assert resp.status_code == 200
+    data = resp.json()
+    assert data["total_orders"] == 0
+    assert data["status_distribution"] == []
+
+
+def test_order_status_unauthorized(client):
+    """未认证访问订单状态分析应返回 401。"""
+    resp = client.get("/api/v1/reports/order-status?months=3")
+    assert resp.status_code == 401
+
+
+def test_order_status_service_with_data(db_session):
+    """订单状态分析服务层：有数据时验证分布计算。"""
+    from app.services.report_service import generate_order_status_report
+    _seed_report_data(db_session)
+    today = date.today()
+    result = generate_order_status_report(
+        db_session, start_date=today - timedelta(days=30), end_date=today
+    )
+    assert result["total_orders"] >= 3
+    # Status distribution percentages should sum to ~100%
+    total_pct = sum(item["percentage"] for item in result["status_distribution"])
+    assert 99.0 <= total_pct <= 101.0
+    # Each item has required fields
+    for item in result["status_distribution"]:
+        assert item["status_cn"] != ""
+        assert item["count"] >= 0
+
+
+def test_order_status_service_stage_durations(db_session):
+    """订单状态分析：阶段时长计算。"""
+    from app.services.report_service import generate_order_status_report
+    _seed_report_data(db_session)
+    today = date.today()
+    result = generate_order_status_report(
+        db_session, start_date=today - timedelta(days=30), end_date=today
+    )
+    # Stage durations should have entries (at least expected_transit or total_cycle)
+    assert isinstance(result["stage_durations"], list)
+    for stage in result["stage_durations"]:
+        assert "stage" in stage
+        assert "stage_cn" in stage
+        assert "avg_days" in stage
+        assert stage["sample_count"] > 0
+
+
+def test_order_status_export_excel(client, admin_jwt):
+    """Excel 导出：订单状态分析。"""
+    resp = client.get(
+        "/api/v1/reports/export/order_status",
+        headers={"Authorization": f"Bearer {admin_jwt}"},
+    )
+    assert resp.status_code == 200
+    wb = openpyxl.load_workbook(filename=io.BytesIO(resp.content))
+    ws = wb.active
+    assert ws.title == "订单状态分析"
+
+
+# ─── 操作员绩效报告测试 ──────────────────────────────────────
+
+def test_operator_performance_quick(client, admin_jwt):
+    """快捷查询：操作员绩效报告。"""
+    resp = client.get(
+        "/api/v1/reports/operator-performance?months=3",
+        headers={"Authorization": f"Bearer {admin_jwt}"},
+    )
+    assert resp.status_code == 200
+    data = resp.json()
+    assert "sales_performance" in data
+    assert "operator_performance" in data
+    assert "summary" in data
+
+
+def test_operator_performance_post(client, admin_jwt):
+    """POST 操作员绩效报告。"""
+    end = date.today()
+    start = end - timedelta(days=90)
+    resp = client.post(
+        "/api/v1/reports/operator-performance",
+        json={
+            "start_date": start.isoformat(),
+            "end_date": end.isoformat(),
+        },
+        headers={"Authorization": f"Bearer {admin_jwt}"},
+    )
+    assert resp.status_code == 200
+    data = resp.json()
+    assert data["start_date"] == start.isoformat()
+    assert data["end_date"] == end.isoformat()
+    assert isinstance(data["sales_performance"], list)
+    assert isinstance(data["operator_performance"], list)
+    assert "total_sales_people" in data["summary"]
+    assert "total_operators" in data["summary"]
+
+
+def test_operator_performance_role_filter(client, admin_jwt):
+    """操作员绩效报告：按角色过滤。"""
+    end = date.today()
+    start = end - timedelta(days=90)
+    resp = client.post(
+        "/api/v1/reports/operator-performance",
+        json={
+            "start_date": start.isoformat(),
+            "end_date": end.isoformat(),
+            "role_filter": "sales",
+        },
+        headers={"Authorization": f"Bearer {admin_jwt}"},
+    )
+    assert resp.status_code == 200
+
+
+def test_operator_performance_unauthorized(client):
+    """未认证访问操作员绩效报告应返回 401。"""
+    resp = client.get("/api/v1/reports/operator-performance?months=3")
+    assert resp.status_code == 401
+
+
+def test_operator_performance_viewer_access(client, viewer_jwt):
+    """Viewer 角色可访问操作员绩效报告。"""
+    resp = client.get(
+        "/api/v1/reports/operator-performance?months=1",
+        headers={"Authorization": f"Bearer {viewer_jwt}"},
+    )
+    assert resp.status_code == 200
+
+
+def test_operator_performance_export_excel(client, admin_jwt):
+    """Excel 导出：操作员绩效报告。"""
+    resp = client.get(
+        "/api/v1/reports/export/operator_performance",
+        headers={"Authorization": f"Bearer {admin_jwt}"},
+    )
+    assert resp.status_code == 200
+    wb = openpyxl.load_workbook(filename=io.BytesIO(resp.content))
+    ws = wb.active
+    assert ws.title == "操作员绩效报告"
+
+
+def test_operator_performance_service_with_data(db_session):
+    """操作员绩效服务层：有数据时验证结构。"""
+    from app.services.report_service import generate_operator_performance_report
+    _seed_report_data(db_session)
+    today = date.today()
+    result = generate_operator_performance_report(
+        db_session, start_date=today - timedelta(days=30), end_date=today
+    )
+    assert "sales_performance" in result
+    assert "operator_performance" in result
+    assert "summary" in result
+    # Summary has required fields
+    summary = result["summary"]
+    assert "total_sales_people" in summary
+    assert "total_operators" in summary
+    assert "total_orders_tracked" in summary
+    assert "total_revenue" in summary

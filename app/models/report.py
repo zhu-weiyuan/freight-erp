@@ -12,6 +12,8 @@ class ReportType(str, enum.Enum):
     PROFIT_MARGIN = "profit_margin"               # 利润分析
     MONTHLY_SUMMARY = "monthly_summary"           # 月度汇总
     CHARGE_BREAKDOWN = "charge_breakdown"         # 费用明细分析
+    ORDER_STATUS = "order_status"                 # 订单状态分析
+    OPERATOR_PERFORMANCE = "operator_performance" # 操作员绩效报告
 
 
 class Report(Base):

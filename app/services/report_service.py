@@ -11,9 +11,10 @@ import sqlalchemy as sa
 from sqlalchemy.orm import Session
 
 from ..models.customer import Customer
-from ..models.order import Order
+from ..models.order import Order, OrderStatus
 from ..models.invoice import Invoice, InvoiceType
 from ..models.shipment import Shipment
+from ..models.user import User
 
 
 # ─── 客户收入分析 ─────────────────────────────────────────────
@@ -637,6 +638,474 @@ def generate_monthly_summary(
     }
 
 
+# ─── 订单状态分析 ─────────────────────────────────────────────
+
+# 订单状态中文映射
+_ORDER_STATUS_CN = {
+    "pending": "待处理",
+    "booking": "订舱中",
+    "booked": "已订舱",
+    "pickup_scheduled": "拖车已安排",
+    "customs_declared": "已报关",
+    "loaded": "已装船/装机",
+    "in_transit": "运输中",
+    "arrived": "已到港",
+    "customs_cleared": "已清关",
+    "delivering": "派送中",
+    "completed": "已完成",
+    "cancelled": "已取消",
+}
+
+# 状态流转顺序（用于计算阶段耗时）
+_STATUS_FLOW = [
+    "pending", "booking", "booked", "pickup_scheduled",
+    "customs_declared", "loaded", "in_transit", "arrived",
+    "customs_cleared", "delivering", "completed",
+]
+
+
+def generate_order_status_report(
+    db: Session,
+    start_date: date,
+    end_date: date,
+    transport_mode: Optional[str] = None,
+) -> dict:
+    """订单状态分析报表。
+
+    统计维度：
+    1. 各状态订单数量分布（含百分比）
+    2. 各阶段平均处理时长（天）
+    3. 瓶颈识别：停留时间最长的状态
+    4. 按运输方式分类统计
+    """
+    start_dt = datetime.combine(start_date, datetime.min.time())
+    end_dt = datetime.combine(end_date, datetime.max.time()) + timedelta(days=1)
+
+    mode_filter = []
+    if transport_mode:
+        from ..models.order import TransportMode
+        try:
+            mode_filter.append(Order.transport_mode == TransportMode[transport_mode.upper()])
+        except KeyError:
+            pass
+
+    base_query = db.query(Order).filter(
+        Order.created_at >= start_dt,
+        Order.created_at < end_dt,
+        *mode_filter,
+    )
+
+    total_orders = base_query.count()
+    if total_orders == 0:
+        return {
+            "start_date": start_date.isoformat(),
+            "end_date": end_date.isoformat(),
+            "total_orders": 0,
+            "status_distribution": [],
+            "stage_durations": [],
+            "bottleneck_status": None,
+            "transport_mode_breakdown": {},
+        }
+
+    # ── 1. 各状态订单数量分布 ──
+    status_counts = (
+        db.query(Order.status, func.count(Order.id).label("cnt"))
+        .filter(
+            Order.created_at >= start_dt,
+            Order.created_at < end_dt,
+            *mode_filter,
+        )
+        .group_by(Order.status)
+        .all()
+    )
+
+    status_distribution = []
+    for row in status_counts:
+        status_val = row.status.value if hasattr(row.status, 'value') else str(row.status)
+        cnt = row.cnt
+        pct = round(cnt / total_orders * 100, 2) if total_orders > 0 else 0
+        status_distribution.append({
+            "status": status_val,
+            "status_cn": _ORDER_STATUS_CN.get(status_val, status_val),
+            "count": cnt,
+            "percentage": pct,
+        })
+    # Sort by flow order for readability
+    status_distribution.sort(
+        key=lambda x: _STATUS_FLOW.index(x["status"]) if x["status"] in _STATUS_FLOW else 99
+    )
+
+    # ── 2. 各阶段平均处理时长 ──
+    # Fetch orders with relevant timestamps for duration calculation
+    orders = base_query.all()
+    stage_durations: dict[str, list[float]] = {}
+
+    for order in orders:
+        created = order.created_at or datetime.min
+        
+        # pending → booking: time from creation to booking_no set
+        if order.booking_no:
+            # Approximate: use updated_at as proxy for when status changed
+            # Better: use actual timestamps from order fields
+            pass
+        
+        # Calculate stage durations using available timestamps
+        # pickup_date → etd (waiting for departure)
+        if order.pickup_date and order.etd:
+            wait_days = (order.etd.date() - order.pickup_date).days
+            if "pending_to_departure" not in stage_durations:
+                stage_durations["pending_to_departure"] = []
+            stage_durations["pending_to_departure"].append(wait_days)
+        
+        # etd → eta (transit time expected)
+        if order.etd and order.eta:
+            transit_days = (order.eta - order.etd).total_seconds() / 86400
+            if "expected_transit" not in stage_durations:
+                stage_durations["expected_transit"] = []
+            stage_durations["expected_transit"].append(transit_days)
+        
+        # actual_departure → actual_arrival (actual transit)
+        if order.actual_departure and order.actual_arrival:
+            actual_transit = (order.actual_arrival - order.actual_departure).total_seconds() / 86400
+            if "actual_transit" not in stage_durations:
+                stage_durations["actual_transit"] = []
+            stage_durations["actual_transit"].append(actual_transit)
+        
+        # created → completed (total cycle time for completed orders)
+        if order.status and (order.status.value if hasattr(order.status, 'value') else str(order.status)) == "completed":
+            if order.updated_at:
+                total_days = (order.updated_at - created).total_seconds() / 86400
+                if "total_cycle" not in stage_durations:
+                    stage_durations["total_cycle"] = []
+                stage_durations["total_cycle"].append(total_days)
+
+    # Also calculate status停留时间 from shipment milestones
+    shipments = db.query(Shipment).join(Order, Shipment.order_id == Order.id).filter(
+        Order.created_at >= start_dt,
+        Order.created_at < end_dt,
+        *mode_filter,
+    ).all()
+    
+    milestone_durations: dict[str, list[float]] = {}
+    for ship in shipments:
+        milestones = [
+            ("booking_to_cutoff", ship.booking_confirmed_at, ship.cut_off_at),
+            ("cutoff_to_loaded", ship.cut_off_at, ship.loaded_at),
+            ("loaded_to_departed", ship.loaded_at, ship.departed_at),
+            ("departed_to_arrived", ship.departed_at, ship.arrived_at),
+            ("arrived_to_unloaded", ship.arrived_at, ship.unloaded_at),
+        ]
+        for key, start_time, end_time in milestones:
+            if start_time and end_time:
+                days = (end_time - start_time).total_seconds() / 86400
+                if key not in milestone_durations:
+                    milestone_durations[key] = []
+                milestone_durations[key].append(days)
+
+    stage_cn_map = {
+        "pending_to_departure": "接单到离港",
+        "expected_transit": "预计航程",
+        "actual_transit": "实际航程",
+        "total_cycle": "订单总周期(天)",
+        "booking_to_cutoff": "订舱到截关",
+        "cutoff_to_loaded": "截关到装船",
+        "loaded_to_departed": "装船到离港",
+        "departed_to_arrived": "离港到到港",
+        "arrived_to_unloaded": "到港到卸船",
+    }
+
+    stage_durations_list = []
+    all_stages = {**stage_durations, **milestone_durations}
+    for stage_key, durations in all_stages.items():
+        if not durations:
+            continue
+        avg_days = round(sum(durations) / len(durations), 2)
+        min_days = round(min(durations), 2)
+        max_days = round(max(durations), 2)
+        stage_durations_list.append({
+            "stage": stage_key,
+            "stage_cn": stage_cn_map.get(stage_key, stage_key),
+            "avg_days": avg_days,
+            "min_days": min_days,
+            "max_days": max_days,
+            "sample_count": len(durations),
+        })
+
+    # ── 3. 瓶颈识别：停留时间最长的阶段 ──
+    bottleneck = None
+    if stage_durations_list:
+        bottleneck = max(stage_durations_list, key=lambda x: x["avg_days"])
+
+    # ── 4. 按运输方式分类统计 ──
+    transport_breakdown = (
+        db.query(
+            Order.transport_mode,
+            func.count(Order.id).label("cnt"),
+        )
+        .filter(
+            Order.created_at >= start_dt,
+            Order.created_at < end_dt,
+        )
+        .group_by(Order.transport_mode)
+        .all()
+    )
+
+    transport_mode_breakdown = {}
+    for row in transport_breakdown:
+        mode_val = row.transport_mode.value if hasattr(row.transport_mode, 'value') else str(row.transport_mode)
+        transport_mode_breakdown[mode_val] = {
+            "count": row.cnt,
+            "percentage": round(row.cnt / total_orders * 100, 2) if total_orders > 0 else 0,
+        }
+
+    return {
+        "start_date": start_date.isoformat(),
+        "end_date": end_date.isoformat(),
+        "total_orders": total_orders,
+        "status_distribution": status_distribution,
+        "stage_durations": stage_durations_list,
+        "bottleneck_status": bottleneck,
+        "transport_mode_breakdown": transport_mode_breakdown,
+    }
+
+
+# ─── 操作员绩效报告 ─────────────────────────────────────────────
+
+_OPERATOR_ROLE_CN = {
+    "sales": "销售",
+    "operator": "操作",
+    "finance": "财务",
+    "admin": "管理员",
+}
+
+
+def generate_operator_performance_report(
+    db: Session,
+    start_date: date,
+    end_date: date,
+    role_filter: Optional[str] = None,
+    department: Optional[str] = None,
+) -> dict:
+    """操作员绩效报告。
+
+    统计维度：
+    1. 按销售人员：订单数、收入、平均处理时长
+    2. 按操作人员：订单数、完成率、平均处理时长
+    3. 综合排名与效率分析
+    """
+    start_dt = datetime.combine(start_date, datetime.min.time())
+    end_dt = datetime.combine(end_date, datetime.max.time()) + timedelta(days=1)
+
+    # ── 销售人员绩效 ──
+    sales_filter = []
+    if role_filter and role_filter == "sales":
+        pass  # Only show sales people
+    if department:
+        sales_filter.append(User.department == department)
+
+    # Sales performance: orders handled + revenue generated
+    recv_agg = (
+        db.query(
+            Invoice.customer_id.label("cid"),
+            func.coalesce(func.sum(Invoice.total_amount), 0).label("recv"),
+        )
+        .filter(
+            Invoice.invoice_type == InvoiceType.RECEIVABLE,
+            Invoice.invoice_date >= start_date,
+            Invoice.invoice_date <= end_date,
+        )
+        .group_by(Invoice.customer_id)
+        .subquery()
+    )
+
+    # Get all orders with sales_person info
+    order_with_sales = (
+        db.query(
+            Order.sales_person_id,
+            func.count(Order.id).label("order_count"),
+            func.sum(Order.container_count).label("total_containers"),
+            func.coalesce(func.sum(Order.total_weight), 0).label("total_weight"),
+            func.coalesce(func.sum(Order.total_volume), 0).label("total_volume"),
+        )
+        .filter(
+            Order.created_at >= start_dt,
+            Order.created_at < end_dt,
+            Order.sales_person_id != None,
+        )
+        .group_by(Order.sales_person_id)
+        .all()
+    )
+
+    # Completed orders per sales person
+    completed_agg = (
+        db.query(
+            Order.sales_person_id,
+            func.count(Order.id).label("completed_count"),
+        )
+        .filter(
+            Order.created_at >= start_dt,
+            Order.created_at < end_dt,
+            Order.status == OrderStatus.COMPLETED,
+            Order.sales_person_id != None,
+        )
+        .group_by(Order.sales_person_id)
+        .all()
+    )
+    completed_map = {row.sales_person_id: row.completed_count for row in completed_agg}
+
+    # Revenue per customer mapped to sales person via shipper
+    revenue_by_sales: dict[int, float] = {}
+    orders_for_revenue = (
+        db.query(Order.shipper_id, Order.sales_person_id)
+        .filter(
+            Order.created_at >= start_dt,
+            Order.created_at < end_dt,
+            Order.sales_person_id != None,
+        )
+        .all()
+    )
+    shipper_to_sales = {}
+    for o in orders_for_revenue:
+        shipper_to_sales[o.shipper_id] = o.sales_person_id
+
+    recv_rows = db.query(recv_agg).all()
+    for row in recv_rows:
+        sales_id = shipper_to_sales.get(row.cid)
+        if sales_id:
+            revenue_by_sales[sales_id] = revenue_by_sales.get(sales_id, 0) + row.recv
+
+    # Get user info for each sales person
+    all_sales_ids = set()
+    for row in order_with_sales:
+        if row.sales_person_id:
+            all_sales_ids.add(row.sales_person_id)
+
+    users_map = {}
+    if all_sales_ids:
+        users_list = db.query(User).filter(User.id.in_(all_sales_ids)).all()
+        users_map = {u.id: u for u in users_list}
+
+    sales_performance = []
+    for row in order_with_sales:
+        if not row.sales_person_id:
+            continue
+        user = users_map.get(row.sales_person_id)
+        if role_filter == "sales" and user and (user.role.value if hasattr(user.role, 'value') else str(user.role)) != "sales":
+            continue
+        if department and user and user.department != department:
+            continue
+
+        order_count = row.order_count
+        completed_count = completed_map.get(row.sales_person_id, 0)
+        completion_rate = round(completed_count / order_count * 100, 2) if order_count > 0 else 0
+        revenue = revenue_by_sales.get(row.sales_person_id, 0)
+        avg_revenue = round(revenue / order_count, 2) if order_count > 0 else 0
+
+        sales_performance.append({
+            "user_id": row.sales_person_id,
+            "name": user.full_name or user.username if user else "未知",
+            "role": user.role.value if user and hasattr(user.role, 'value') else str(user.role) if user else "",
+            "department": user.department or "",
+            "order_count": order_count,
+            "completed_count": completed_count,
+            "completion_rate": completion_rate,
+            "total_containers": int(row.total_containers or 0),
+            "total_weight": round(row.total_weight or 0, 2),
+            "total_volume": round(row.total_volume or 0, 2),
+            "revenue": round(revenue, 2),
+            "avg_revenue_per_order": avg_revenue,
+        })
+
+    # Sort by revenue descending
+    sales_performance.sort(key=lambda x: x["revenue"], reverse=True)
+
+    # ── 操作人员绩效 ──
+    operator_orders = (
+        db.query(
+            Order.operator_id,
+            func.count(Order.id).label("order_count"),
+            func.sum(Order.container_count).label("total_containers"),
+        )
+        .filter(
+            Order.created_at >= start_dt,
+            Order.created_at < end_dt,
+            Order.operator_id != None,
+        )
+        .group_by(Order.operator_id)
+        .all()
+    )
+
+    operator_completed = (
+        db.query(
+            Order.operator_id,
+            func.count(Order.id).label("completed_count"),
+        )
+        .filter(
+            Order.created_at >= start_dt,
+            Order.created_at < end_dt,
+            Order.status == OrderStatus.COMPLETED,
+            Order.operator_id != None,
+        )
+        .group_by(Order.operator_id)
+        .all()
+    )
+    operator_completed_map = {row.operator_id: row.completed_count for row in operator_completed}
+
+    all_operator_ids = set()
+    for row in operator_orders:
+        if row.operator_id:
+            all_operator_ids.add(row.operator_id)
+
+    operator_users_map = {}
+    if all_operator_ids:
+        operator_users = db.query(User).filter(User.id.in_(all_operator_ids)).all()
+        operator_users_map = {u.id: u for u in operator_users}
+
+    operator_performance = []
+    for row in operator_orders:
+        if not row.operator_id:
+            continue
+        user = operator_users_map.get(row.operator_id)
+        if role_filter == "operator" and user and (user.role.value if hasattr(user.role, 'value') else str(user.role)) != "operator":
+            continue
+        if department and user and user.department != department:
+            continue
+
+        order_count = row.order_count
+        completed_count = operator_completed_map.get(row.operator_id, 0)
+        completion_rate = round(completed_count / order_count * 100, 2) if order_count > 0 else 0
+
+        operator_performance.append({
+            "user_id": row.operator_id,
+            "name": user.full_name or user.username if user else "未知",
+            "role": user.role.value if user and hasattr(user.role, 'value') else str(user.role) if user else "",
+            "department": user.department or "",
+            "order_count": order_count,
+            "completed_count": completed_count,
+            "completion_rate": completion_rate,
+            "total_containers": int(row.total_containers or 0),
+        })
+
+    operator_performance.sort(key=lambda x: x["order_count"], reverse=True)
+
+    # ── 汇总统计 ──
+    total_orders = sum(s["order_count"] for s in sales_performance) + sum(o["order_count"] for o in operator_performance)
+    total_revenue = sum(s["revenue"] for s in sales_performance)
+
+    return {
+        "start_date": start_date.isoformat(),
+        "end_date": end_date.isoformat(),
+        "sales_performance": sales_performance,
+        "operator_performance": operator_performance,
+        "summary": {
+            "total_sales_people": len(sales_performance),
+            "total_operators": len(operator_performance),
+            "total_orders_tracked": total_orders,
+            "total_revenue": round(total_revenue, 2),
+        },
+    }
+
+
 # ─── 报表快照保存 ─────────────────────────────────────────────
 
 def save_report_snapshot(
@@ -725,6 +1194,21 @@ _REPORT_COLUMNS = {
         ("profit", "利润", 18),
         ("margin_pct", "利润率(%)", 15),
     ],
+    "order_status": [
+        ("status_cn", "状态", 18),
+        ("count", "订单数", 10),
+        ("percentage", "占比(%)", 12),
+    ],
+    "operator_performance": [
+        ("name", "姓名", 15),
+        ("role", "角色", 12),
+        ("department", "部门", 12),
+        ("order_count", "订单数", 10),
+        ("completed_count", "完成数", 10),
+        ("completion_rate", "完成率(%)", 12),
+        ("total_containers", "总箱数", 10),
+        ("revenue", "收入", 18),
+    ],
 }
 
 # 报表中文名称
@@ -733,6 +1217,8 @@ _REPORT_NAMES = {
     "route_volume": "航线货量分析",
     "profit_analysis": "利润分析",
     "monthly_summary": "月度业务汇总",
+    "order_status": "订单状态分析",
+    "operator_performance": "操作员绩效报告",
 }
 
 
@@ -760,7 +1246,17 @@ def _build_excel(report_type: str, data: dict) -> io.BytesIO:
         raise ValueError(f"不支持的报表类型: {report_type}")
 
     report_name = _REPORT_NAMES.get(report_type, report_type)
-    items = data.get("items", [])
+
+    # 不同报表使用不同的数据键
+    _ITEM_KEYS = {
+        "customer_revenue": "items",
+        "route_volume": "items",
+        "profit_analysis": "items",
+        "monthly_summary": "items",
+        "order_status": "status_distribution",
+        "operator_performance": "sales_performance",
+    }
+    items = data.get(_ITEM_KEYS.get(report_type, "items"), [])
     large_dataset = len(items) > 10000
 
     # 汇总信息构建（两种模式共用）
@@ -940,7 +1436,22 @@ def export_report_to_excel(
             start_date=start_date,
             end_date=end_date,
         )
+    elif report_type == "order_status":
+        data = generate_order_status_report(
+            db,
+            start_date=start_date,
+            end_date=end_date,
+            transport_mode=kwargs.get("transport_mode"),
+        )
+    elif report_type == "operator_performance":
+        data = generate_operator_performance_report(
+            db,
+            start_date=start_date,
+            end_date=end_date,
+            role_filter=kwargs.get("role_filter"),
+            department=kwargs.get("department"),
+        )
     else:
-        raise ValueError(f"不支持的报表类型: {report_type}。支持: customer_revenue, route_volume, profit_analysis, monthly_summary")
+        raise ValueError(f"不支持的报表类型: {report_type}。支持: customer_revenue, route_volume, profit_analysis, monthly_summary, order_status, operator_performance")
 
     return _build_excel(report_type, data)

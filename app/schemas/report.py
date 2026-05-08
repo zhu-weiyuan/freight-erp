@@ -106,3 +106,83 @@ class MonthlySummaryResponse(BaseModel):
     start_date: date
     end_date: date
     items: List[MonthlySummaryItem] = []
+
+
+# --- 订单状态分析报表 ---
+
+class OrderStatusDistributionItem(BaseModel):
+    status: str
+    status_cn: str
+    count: int
+    percentage: float
+
+
+class StageDurationItem(BaseModel):
+    stage: str
+    stage_cn: str
+    avg_days: float
+    min_days: float
+    max_days: float
+    sample_count: int
+
+
+class OrderStatusReportRequest(ReportRequest):
+    transport_mode: Optional[str] = Field(None, description="运输方式过滤")
+
+
+class OrderStatusReportResponse(BaseModel):
+    start_date: date
+    end_date: date
+    total_orders: int
+    status_distribution: List[OrderStatusDistributionItem] = []
+    stage_durations: List[StageDurationItem] = []
+    bottleneck_status: Optional[StageDurationItem] = None
+    transport_mode_breakdown: dict = {}
+
+
+# --- 操作员绩效报告 ---
+
+class SalesPerformanceItem(BaseModel):
+    user_id: int
+    name: str
+    role: str
+    department: str
+    order_count: int
+    completed_count: int
+    completion_rate: float
+    total_containers: int
+    total_weight: float
+    total_volume: float
+    revenue: float
+    avg_revenue_per_order: float
+
+
+class OperatorPerformanceItem(BaseModel):
+    user_id: int
+    name: str
+    role: str
+    department: str
+    order_count: int
+    completed_count: int
+    completion_rate: float
+    total_containers: int
+
+
+class PerformanceSummary(BaseModel):
+    total_sales_people: int
+    total_operators: int
+    total_orders_tracked: int
+    total_revenue: float
+
+
+class OperatorPerformanceRequest(ReportRequest):
+    role_filter: Optional[str] = Field(None, pattern=r"^(sales|operator)$", description="角色过滤")
+    department: Optional[str] = Field(None, description="部门过滤")
+
+
+class OperatorPerformanceResponse(BaseModel):
+    start_date: date
+    end_date: date
+    sales_performance: List[SalesPerformanceItem] = []
+    operator_performance: List[OperatorPerformanceItem] = []
+    summary: PerformanceSummary

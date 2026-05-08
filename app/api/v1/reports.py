@@ -16,6 +16,8 @@ from ...services.report_service import (
     generate_route_volume_report,
     generate_profit_report,
     generate_monthly_summary,
+    generate_order_status_report,
+    generate_operator_performance_report,
     export_report_to_excel,
 )
 from ...schemas.report import (
@@ -27,6 +29,10 @@ from ...schemas.report import (
     RouteReportResponse,
     ProfitReportResponse,
     MonthlySummaryResponse,
+    OrderStatusReportRequest,
+    OrderStatusReportResponse,
+    OperatorPerformanceRequest,
+    OperatorPerformanceResponse,
 )
 
 router = APIRouter()
@@ -113,6 +119,78 @@ def monthly_summary(
     return result
 
 
+# ─── 订单状态分析报表 ──────────────────────────────────────
+
+@router.post("/order-status", response_model=OrderStatusReportResponse)
+def order_status_analysis(
+    req: OrderStatusReportRequest,
+    db=Depends(get_db),
+    _user: User = Depends(get_current_user),
+):
+    """订单状态分析报表。
+
+    统计各状态订单分布、阶段处理时长、瓶颈识别、运输方式分类。
+    """
+    result = generate_order_status_report(
+        db,
+        start_date=req.start_date,
+        end_date=req.end_date,
+        transport_mode=req.transport_mode,
+    )
+    return result
+
+
+@router.get("/order-status")
+def order_status_quick(
+    months: int = Query(3, ge=1, le=24),
+    transport_mode: Optional[str] = Query(None),
+    db=Depends(get_db),
+    _user: User = Depends(get_current_user),
+):
+    """快捷查询：最近 N 个月的订单状态分析。"""
+    end_date = date.today()
+    start_date = end_date - timedelta(days=months * 30)
+    return generate_order_status_report(db, start_date, end_date, transport_mode)
+
+
+# ─── 操作员绩效报告 ──────────────────────────────────────
+
+@router.post("/operator-performance", response_model=OperatorPerformanceResponse)
+def operator_performance(
+    req: OperatorPerformanceRequest,
+    db=Depends(get_db),
+    _user: User = Depends(get_current_user),
+):
+    """操作员绩效报告。
+
+    统计销售人员和操作人员的订单处理量、完成率、收入等绩效指标。
+    """
+    result = generate_operator_performance_report(
+        db,
+        start_date=req.start_date,
+        end_date=req.end_date,
+        role_filter=req.role_filter,
+        department=req.department,
+    )
+    return result
+
+
+@router.get("/operator-performance")
+def operator_performance_quick(
+    months: int = Query(3, ge=1, le=24),
+    role_filter: Optional[str] = Query(None, pattern=r"^(sales|operator)$"),
+    department: Optional[str] = Query(None),
+    db=Depends(get_db),
+    _user: User = Depends(get_current_user),
+):
+    """快捷查询：最近 N 个月的操作员绩效报告。"""
+    end_date = date.today()
+    start_date = end_date - timedelta(days=months * 30)
+    return generate_operator_performance_report(
+        db, start_date, end_date, role_filter, department
+    )
+
+
 # ─── 快捷查询（GET） ──────────────────────────────────────
 
 @router.get("/customer-revenue")
@@ -181,6 +259,8 @@ _REPORT_TYPE_NAMES_CN = {
     "route_volume": "航线货量分析",
     "profit_analysis": "利润分析",
     "monthly_summary": "月度业务汇总",
+    "order_status": "订单状态分析",
+    "operator_performance": "操作员绩效报告",
 }
 
 @router.get("/export/{report_type}")
@@ -192,8 +272,11 @@ def export_report(
     min_order_count: int = Query(0, ge=0, description="最少订单数过滤（客户收入报表）"),
     sort_by: str = Query("revenue", description="排序字段"),
     limit: int = Query(200, ge=1, le=500, description="返回条数上限"),
-    # route_volume 参数
-    transport_mode: Optional[str] = Query(None, description="运输方式过滤（航线货量报表）"),
+    # route_volume / order_status 参数
+    transport_mode: Optional[str] = Query(None, description="运输方式过滤（航线/状态报表）"),
+    # operator_performance 参数
+    role_filter: Optional[str] = Query(None, pattern=r"^(sales|operator)$", description="角色过滤（绩效报表）"),
+    department: Optional[str] = Query(None, description="部门过滤（绩效报表）"),
     # profit_analysis 参数
     dimension: str = Query("customer", description="分析维度（利润分析报表）"),
     currency: Optional[str] = Query(None, description="币种过滤（利润分析报表）"),
@@ -208,6 +291,8 @@ def export_report(
     - route_volume: 航线货量分析
     - profit_analysis: 利润分析
     - monthly_summary: 月度业务汇总
+    - order_status: 订单状态分析
+    - operator_performance: 操作员绩效报告
     
     返回 .xlsx 文件，可直接下载。
     """
@@ -230,6 +315,8 @@ def export_report(
             sort_by=sort_by,
             limit=limit,
             transport_mode=transport_mode,
+            role_filter=role_filter,
+            department=department,
             dimension=dimension,
             currency=currency,
         )
