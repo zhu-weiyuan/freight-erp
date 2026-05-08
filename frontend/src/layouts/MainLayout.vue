@@ -127,14 +127,26 @@ const handleCommand = (cmd: string) => { if (cmd === 'logout') userStore.logout(
 </script>
 
 <style scoped>
-.layout { height: 100vh; }
-.aside { background-color: #304156; transition: width 0.3s; overflow: hidden; flex-shrink: 0; }
+.layout {
+  height: 100vh;
+  display: flex !important;
+}
+/* Force aside to be a vertical column: logo on top, menu below */
+.aside,
+.aside > .el-aside {
+  background-color: #304156;
+  transition: width 0.3s;
+  overflow: hidden;
+  flex-shrink: 0;
+  display: flex !important;
+  flex-direction: column !important;
+}
 .logo {
-  height: 50px;
+  height: 56px;
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 10px;
+  gap: 8px;
   color: #fff;
   font-size: 17px;
   font-weight: 600;
@@ -142,14 +154,27 @@ const handleCommand = (cmd: string) => { if (cmd === 'logout') userStore.logout(
   white-space: nowrap;
   overflow: hidden;
   padding: 0 16px;
+  flex-shrink: 0;
 }
 .logo-icon {
   font-size: 24px;
   color: #409eff;
   flex-shrink: 0;
 }
-.drawer-logo { display: flex; align-items: center; gap: 10px; padding: 16px; color: #fff; font-size: 18px; font-weight: bold; background-color: #2b3a49; }
-.drawer-logo .el-icon { font-size: 24px; color: #409eff; }
+.drawer-logo {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 16px;
+  color: #fff;
+  font-size: 18px;
+  font-weight: bold;
+  background-color: #2b3a49;
+}
+.drawer-logo .el-icon {
+  font-size: 24px;
+  color: #409eff;
+}
 .sidebar-menu {
   border-right: none !important;
 }

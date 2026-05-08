@@ -44,7 +44,7 @@ def list_schedules(
         q = q.filter(VesselSchedule.status == status)
     total = q.count()
     items = q.order_by(VesselSchedule.departure_date.desc()).offset(skip).limit(limit).all()
-    return {"total": total, "skip": skip, "limit": limit, "items": items}
+    return {"total": total, "skip": skip, "limit": limit, "items": [VesselScheduleResponse.model_validate(s).model_dump() for s in items]}
 
 
 @router.post("/schedules", response_model=VesselScheduleResponse)
@@ -90,7 +90,7 @@ def list_shipments(
         q = q.filter(Shipment.status == status)
     total = q.count()
     items = q.order_by(Shipment.created_at.desc()).offset(skip).limit(limit).all()
-    return {"total": total, "skip": skip, "limit": limit, "items": items}
+    return {"total": total, "skip": skip, "limit": limit, "items": [ShipmentResponse.model_validate(s).model_dump() for s in items]}
 
 
 @router.post("/", response_model=ShipmentResponse)
