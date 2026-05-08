@@ -3,7 +3,47 @@
 ## 项目概览
 - **技术栈：** FastAPI + SQLAlchemy + SQLite → PostgreSQL | Vue 3 + TS + Element Plus | Docker Compose
 - **路径：** `C:\Users\Administrator\.openclaw\workspace\freight-erp`
-- **分支：** master | **最新提交：** `bbaaff9` (2026-05-08)
+- **分支：** master | **最新提交：** `984fc33` (2026-05-08)
+
+---
+
+## Phase 13 — 订单状态分析 + 操作员绩效报告 (2026-05-08)
+
+### 变更内容
+| # | 描述 | Commit |
+|---|------|--------|
+| 1 | report_service: 新增 `generate_order_status_report()` — 订单状态分布/阶段时长/瓶颈识别 | `984fc33` |
+| 2 | report_service: 新增 `generate_operator_performance_report()` — 销售&操作员KPI | `984fc33` |
+| 3 | schemas/report: 新增 OrderStatusReportRequest/Response + OperatorPerformanceRequest/Response | `984fc33` |
+| 4 | API routes: POST/GET `/order-status` + POST/GET `/operator-performance` | `984fc33` |
+| 5 | Excel导出: 支持 order_status 和 operator_performance 两种新报表类型 | `984fc33` |
+| 6 | ReportType enum: 新增 ORDER_STATUS, OPERATOR_PERFORMANCE | `984fc33` |
+| 7 | 测试: 15个新测试（API + Service层 + Excel导出） | `984fc33` |
+
+### 订单状态分析报表
+**功能：**
+- 各状态订单数量分布（含百分比），按状态流转顺序排序
+- 各阶段平均处理时长：接单到离港、预计航程、实际航程、订单总周期
+- 里程碑时长：订舱到截关、截关到装船、装船到离港、离港到到港、到港到卸船
+- 瓶颈识别：自动标记停留时间最长的阶段
+- 按运输方式分类统计（sea/air/rail/truck）
+
+**API：**
+- `GET /api/v1/reports/order-status?months=3` — 快捷查询
+- `POST /api/v1/reports/order-status` — 精确查询（支持 transport_mode 过滤）
+
+### 操作员绩效报告
+**功能：**
+- 销售人员绩效：订单数、完成数、完成率、收入、平均单票价值、货量统计
+- 操作人员绩效：订单数、完成数、完成率、总箱数
+- 支持按角色（sales/operator）和部门过滤
+- 汇总统计：总人数、总订单跟踪量、总收入
+
+**API：**
+- `GET /api/v1/reports/operator-performance?months=3` — 快捷查询
+- `POST /api/v1/reports/operator-performance` — 精确查询（支持 role_filter, department）
+
+### 测试
 
 ---
 
@@ -40,6 +80,13 @@
 ### 测试
 - **总测试数**: 396 pass / 5 fail → **401 pass / 0 fail** (+5)
 - **新增提交文件**: notification_bridge.py, document_service.py, test_ratelimit.py, test_search_service.py, test_tenant_middleware.py, test_websocket_manager.py
+
+---
+
+### Phase 13 测试
+- **总测试数**: 401 pass → **416 pass** (+15)
+- **新增测试文件**: test_reports.py 扩展（15个新测试）
+- **覆盖范围**: API端点(8) + Service层(4) + Excel导出(3)
 
 ---
 
