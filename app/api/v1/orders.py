@@ -46,7 +46,7 @@ def list_orders(
     }
 
 
-@router.post("/", response_model=OrderResponse)
+@router.post("/", response_model=OrderResponse, status_code=201)
 async def create_order(
     data: OrderCreate,
     current_user: User = Depends(require_permission("orders:create")),

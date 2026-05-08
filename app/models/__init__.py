@@ -10,6 +10,7 @@ from .report import Report, ReportType
 from .charge_template import ChargeTemplate, ChargeCategory, ChargeUnit
 from .exchange_rate import ExchangeRate, Currency
 from .credit_limit import CreditLimit, CreditTransaction, CreditStatus
+from .notification import Notification, NotificationType
 
 __all__ = [
     "Tenant", "TenantStatus", "TenantPlan",
@@ -23,4 +24,5 @@ __all__ = [
     "ChargeTemplate", "ChargeCategory", "ChargeUnit",
     "ExchangeRate", "Currency",
     "CreditLimit", "CreditTransaction", "CreditStatus",
+    "Notification", "NotificationType",
 ]

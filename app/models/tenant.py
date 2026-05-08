@@ -54,6 +54,7 @@ class Tenant(Base):
 
     # 关系
     users = relationship("User", back_populates="tenant")
+    notifications = relationship("Notification", back_populates="tenant", cascade="all, delete-orphan")
 
     @staticmethod
     def _plan_defaults(plan: TenantPlan) -> dict:

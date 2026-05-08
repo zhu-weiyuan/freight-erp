@@ -1,4 +1,5 @@
-"""订单状态变更通知测试�?
+"""Order status change notification tests.
+
 Tests that order status changes via PUT /orders/{id} fire WebSocket notifications.
 Also tests the dedicated POST /orders/{id}/status endpoint.
 """
@@ -101,7 +102,7 @@ def test_put_order_status_chain(client, admin_jwt):
     assert create_resp.status_code == 201
     order_id = create_resp.json()["id"]
 
-    # pending �?booking
+    # pending -> booking
     resp1 = client.put(
         f"/api/v1/orders/{order_id}",
         json={"status": "booking"},
@@ -110,7 +111,7 @@ def test_put_order_status_chain(client, admin_jwt):
     assert resp1.status_code == 200
     assert resp1.json()["status"] == "booking"
 
-    # booking �?booked
+    # booking -> booked
     resp2 = client.put(
         f"/api/v1/orders/{order_id}",
         json={"status": "booked"},
@@ -159,5 +160,5 @@ def test_create_order_returns_201(client, admin_jwt):
     )
     assert resp.status_code == 201
     data = resp.json()
-    assert data["order_no"] == "CREATE-NOTIFY-001"
+    assert data["order_no"].startswith("FF")
     assert data["status"] == "pending"

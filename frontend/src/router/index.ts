@@ -134,6 +134,12 @@ const routes: RouteRecordRaw[] = [
         component: () => import('@/views/reports/MonthlySummary.vue'),
         meta: { title: '月度业务汇总', hidden: true },
       },
+      {
+        path: 'notifications',
+        name: 'Notifications',
+        component: () => import('@/views/notifications/NotificationCenter.vue'),
+        meta: { title: '通知中心', icon: 'Bell' },
+      },
     ],
   },
 ]

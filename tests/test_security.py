@@ -14,7 +14,7 @@ def test_order_status_transition_enforced(client, admin_jwt):
         },
         headers={"Authorization": f"Bearer {admin_jwt}"},
     )
-    assert resp.status_code == 200
+    assert resp.status_code == 201
     order_id = resp.json()["id"]
 
     # Try to jump from pending -> completed (should be blocked)

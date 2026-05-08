@@ -112,7 +112,7 @@ def test_order_create_via_api(client, admin_jwt):
         },
         headers={"Authorization": f"Bearer {admin_jwt}"},
     )
-    assert resp.status_code == 200, resp.text
+    assert resp.status_code == 201, resp.text
     data = resp.json()
     assert data["status"] == "pending"
     assert "order_no" in data

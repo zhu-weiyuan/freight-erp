@@ -89,7 +89,7 @@ class TestSearchAPI:
         cust_id = cust_resp.json()["id"]
 
         order_resp = _create_test_order(client, admin_jwt, cust_id)
-        assert order_resp.status_code == 200
+        assert order_resp.status_code == 201
         order_data = order_resp.json()
         actual_order_no = order_data.get("order_no", "")
 
@@ -110,7 +110,7 @@ class TestSearchAPI:
         cust_id = cust_resp.json()["id"]
 
         order_resp = _create_test_order(client, admin_jwt, cust_id)
-        assert order_resp.status_code == 200
+        assert order_resp.status_code == 201
         order_data = order_resp.json()
         actual_order_no = order_data.get("order_no", "")
 
