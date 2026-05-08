@@ -13,7 +13,7 @@ def test_self_register_creates_tenant(client, db_session):
     resp = client.post("/api/v1/auth/self-register", json={
         "username": f"newuser{ts}",
         "email": f"new{ts}@example.com",
-        "password": "pass123456",
+        "password": "Passw0rd!",
         "full_name": "新用户",
         "company_name": f"新公司科技{ts}",
     })
@@ -42,14 +42,14 @@ def test_self_register_username_unique(client):
     client.post("/api/v1/auth/self-register", json={
         "username": f"dupuser{ts}",
         "email": f"dup{ts}a@example.com",
-        "password": "pass123456",
+        "password": "Passw0rd!",
         "company_name": f"公司A{ts}",
     })
 
     resp = client.post("/api/v1/auth/self-register", json={
         "username": f"dupuser{ts}",
         "email": f"dup{ts}b@example.com",
-        "password": "pass123456",
+        "password": "Passw0rd!",
         "company_name": f"公司B{ts}",
     })
 
@@ -63,14 +63,14 @@ def test_self_register_email_unique(client):
     client.post("/api/v1/auth/self-register", json={
         "username": f"user_a{ts}",
         "email": f"same{ts}@example.com",
-        "password": "pass123456",
+        "password": "Passw0rd!",
         "company_name": f"公司A{ts}",
     })
 
     resp = client.post("/api/v1/auth/self-register", json={
         "username": f"user_b{ts}",
         "email": f"same{ts}@example.com",
-        "password": "pass123456",
+        "password": "Passw0rd!",
         "company_name": f"公司B{ts}",
     })
 
@@ -86,7 +86,7 @@ def test_self_register_user_belongs_to_tenant(client, db_session):
     resp = client.post("/api/v1/auth/self-register", json={
         "username": f"tenantuser{ts}",
         "email": f"tenant{ts}@test.com",
-        "password": "pass123456",
+        "password": "Passw0rd!",
         "full_name": "租户用户",
         "company_name": f"测试租户公司{ts}",
     })
@@ -107,7 +107,7 @@ def test_self_register_no_auth_required(client):
     resp = client.post("/api/v1/auth/self-register", json={
         "username": f"noauthuser{ts}",
         "email": f"noauth{ts}@test.com",
-        "password": "pass123456",
+        "password": "Passw0rd!",
         "company_name": f"无认证公司{ts}",
     })
 

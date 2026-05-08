@@ -185,7 +185,7 @@ def test_public_endpoints_no_auth(client):
     resp = client.post("/api/v1/auth/self-register", json={
         "username": f"rbactest{ts}",
         "email": f"rbac{ts}@test.com",
-        "password": "pass123456",
+        "password": "Passw0rd!",
         "company_name": f"RBAC测试{ts}",
     })
     assert resp.status_code == 201

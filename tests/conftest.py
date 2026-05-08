@@ -173,7 +173,7 @@ def _viewer_token(_shared_client):
         viewer = User(
             username="viewer_user",
             email="viewer@test.com",
-            hashed_password=get_password_hash("pass123456"),
+            hashed_password=get_password_hash("Passw0rd!"),
             role=UserRole.VIEWER,
             is_active=True,
             tenant_id=tenant.id if tenant else None,
@@ -184,7 +184,7 @@ def _viewer_token(_shared_client):
 
     resp = _shared_client.post("/api/v1/auth/login", json={
         "username": "viewer_user",
-        "password": "pass123456",
+        "password": "Passw0rd!",
     })
     if resp.status_code != 200:
         raise RuntimeError(f"Viewer login failed: {resp.status_code} {resp.text}")

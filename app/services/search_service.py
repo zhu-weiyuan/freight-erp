@@ -53,7 +53,7 @@ def search_customers(
             {
                 "id": c.id,
                 "name": c.name,
-                "type": c.customer_type.value if c.customer_type else "",
+                "type": c.customer_type.value if hasattr(c.customer_type, 'value') else (c.customer_type or ""),
                 "city": c.city or "",
                 "country": c.country or "",
                 "status": c.status or "active",
@@ -81,6 +81,8 @@ def search_orders(
         | Order.bl_no.like(pattern)
         | Order.customs_decl_no.like(pattern)
         | Order.remarks.like(pattern)
+        | Order.port_of_loading.like(pattern)
+        | Order.port_of_discharge.like(pattern)
     )
 
     if status_filter:
@@ -103,8 +105,8 @@ def search_orders(
             {
                 "id": o.id,
                 "order_no": o.order_no,
-                "status": o.status.value if o.status else None,
-                "transport_mode": o.transport_mode.value if o.transport_mode else "",
+                "status": o.status.value if hasattr(o.status, 'value') else o.status,
+                "transport_mode": o.transport_mode.value if hasattr(o.transport_mode, 'value') else (o.transport_mode or ""),
                 "port_of_loading": o.port_of_loading or "",
                 "port_of_discharge": o.port_of_discharge or "",
                 "etd": o.etd.isoformat() if o.etd else None,
@@ -151,7 +153,7 @@ def search_shipments(
                 "shipment_no": s.shipment_no,
                 "container_no": s.container_no or "",
                 "seal_no": s.seal_no or "",
-                "status": s.status.value if s.status else None,
+                "status": s.status.value if hasattr(s.status, 'value') else s.status,
                 "departed_at": s.departed_at.isoformat() if s.departed_at else None,
                 "arrived_at": s.arrived_at.isoformat() if s.arrived_at else None,
                 "link": f"/shipments/{s.id}",
@@ -197,8 +199,8 @@ def search_documents(
             {
                 "id": d.id,
                 "doc_no": d.doc_no,
-                "doc_type": d.doc_type.value if d.doc_type else "",
-                "status": d.status.value if d.status else None,
+                "doc_type": d.doc_type.value if hasattr(d.doc_type, 'value') else (d.doc_type or ""),
+                "status": d.status.value if hasattr(d.status, 'value') else d.status,
                 "title": d.title or "",
                 "shipper_name": d.shipper_name or "",
                 "consignee_name": d.consignee_name or "",

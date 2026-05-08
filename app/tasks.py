@@ -124,14 +124,14 @@ def _check_upcoming_cutoffs_impl(hours: int = 48) -> list[dict]:
                 "affected_order_count": len(affected_orders),
                 "affected_orders": [o.order_no for o in affected_orders],
             })
-            # Push WebSocket notifications for each affected order
+            # Push WebSocket + persistent notifications for each affected order
             schedule_label = f"{s.vessel_name}/{s.voyage_no}"
             try:
-                from app.core.notifications import notify_cutoff_warning_sync
+                from app.core.notification_bridge import notify_cutoff_warning_bridged
                 for o in affected_orders:
-                    notify_cutoff_warning_sync(
+                    notify_cutoff_warning_bridged(
                         o.order_no, s.cut_off_date.isoformat(),
-                        schedule_label, o.sales_person_id
+                        schedule_label, o.sales_person_id, o.tenant_id
                     )
             except Exception:
                 pass  # Best-effort
@@ -180,12 +180,12 @@ def _check_ship_schedule_warnings_impl(hours: int = 72) -> list[dict]:
                 "route": f"{o.port_of_loading}/{o.port_of_discharge}",
                 "sales_person_id": o.sales_person_id,
             })
-            # Push WebSocket notification for each warning
+            # Push WebSocket + persistent notification for each warning
             try:
-                from app.core.notifications import notify_ship_schedule_warning_sync
-                notify_ship_schedule_warning_sync(
+                from app.core.notification_bridge import notify_ship_schedule_warning_bridged
+                notify_ship_schedule_warning_bridged(
                     o.order_no, o.etd.isoformat(), int(hours_left),
-                    o.sales_person_id
+                    o.sales_person_id, o.tenant_id
                 )
             except Exception:
                 pass  # Best-effort
@@ -227,11 +227,12 @@ def _check_credit_limit_warnings_impl() -> list[dict]:
                     "status": cl.status.value if cl.status else None,
                     "currency": cl.currency,
                 })
-                # Push WebSocket notification
+                # Push WebSocket + persistent notification
                 try:
-                    from app.core.notifications import notify_credit_warning_sync
-                    notify_credit_warning_sync(
-                        customer.name, usage_pct, cl.credit_limit, cl.currency
+                    from app.core.notification_bridge import notify_credit_warning_bridged
+                    notify_credit_warning_bridged(
+                        customer.name, usage_pct, cl.credit_limit, cl.currency,
+                        None, customer.tenant_id
                     )
                 except Exception:
                     pass  # Best-effort

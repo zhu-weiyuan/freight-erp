@@ -42,7 +42,7 @@ def test_register_with_admin(client, admin_jwt):
         json={
             "username": unique_name,
             "email": f"{unique_name}@example.com",
-            "password": "securepass123",
+            "password": "SecureP@ss1!",
             "role": "viewer",
         },
         headers={"Authorization": f"Bearer {admin_jwt}"},

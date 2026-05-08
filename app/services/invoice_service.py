@@ -81,10 +81,11 @@ class InvoiceService:
             inv.status = InvoiceStatus.OVERDUE
             days_overdue = (today - inv.due_date).days if inv.due_date else 0
             try:
-                from ..core.notifications import notify_overdue_invoice_sync
-                notify_overdue_invoice_sync(
+                from ..core.notification_bridge import notify_overdue_invoice_bridged
+                notify_overdue_invoice_bridged(
                     inv.invoice_no, inv.total_amount,
-                    getattr(inv, 'currency', 'USD'), days_overdue
+                    getattr(inv, 'currency', 'USD'), days_overdue,
+                    None, getattr(inv, 'tenant_id', None)
                 )
                 notified += 1
             except Exception:

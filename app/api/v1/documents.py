@@ -5,6 +5,7 @@ from datetime import datetime
 from typing import Optional
 
 from fastapi import APIRouter, Depends, HTTPException, status
+from pydantic import BaseModel, Field
 from fastapi.responses import FileResponse
 from sqlalchemy.orm import Session
 
@@ -19,6 +20,7 @@ from ...core.tenant import tenant_aware_query, inject_tenant_on_create
 from ...models.user import User
 from ...core.notifications import notify_document_generated
 from ...utils.pdf_generator import generate_document_pdf
+from ...services.document_service import DocumentService
 
 router = APIRouter()
 
@@ -204,3 +206,108 @@ def archive_document(doc_id: int, db: Session = Depends(get_db), _user=Depends(r
     db.commit()
     db.refresh(doc)
     return doc
+
+
+# ── 单证自动生成 ──────────────────────────────────────────────
+
+class AutoGenerateRequest(BaseModel):
+    """批量生成请求。"""
+    doc_types: list[str] = Field(
+        description="要生成的单证类型列表，如 ['bill_of_lading', 'customs_declaration']",
+        examples=[["bill_of_lading", "packing_list"]],
+    )
+
+
+@router.post("/auto-generate/bl", response_model=DocumentResponse)
+def auto_generate_bl(
+    order_id: int,
+    db: Session = Depends(get_db),
+    _user=Depends(require_permission("documents:create")),
+):
+    """根据订单信息自动生成提单(B/L)草稿。
+
+    自动从订单和订单项中提取发货人、收货人、货物描述、集装箱信息等，
+    生成一份可编辑的提单草稿（DRAFT 状态）。
+    """
+    service = DocumentService(db)
+    try:
+        doc = service.auto_generate_bl(order_id, created_by=_user.id)
+        db.commit()
+        db.refresh(doc)
+        return doc
+    except ValueError as e:
+        raise HTTPException(status_code=404, detail=str(e))
+
+
+@router.post("/auto-generate/customs", response_model=DocumentResponse)
+def auto_generate_customs(
+    order_id: int,
+    db: Session = Depends(get_db),
+    _user=Depends(require_permission("documents:create")),
+):
+    """根据订单信息自动生成报关单草稿。
+
+    自动从订单和订单项中提取经营单位、运输方式、贸易方式、商品明细等，
+    生成一份可编辑的报关单草稿（DRAFT 状态）。
+    """
+    service = DocumentService(db)
+    try:
+        doc = service.auto_generate_customs(order_id, created_by=_user.id)
+        db.commit()
+        db.refresh(doc)
+        return doc
+    except ValueError as e:
+        raise HTTPException(status_code=404, detail=str(e))
+
+
+@router.post("/auto-generate/invoice", response_model=DocumentResponse)
+def auto_generate_invoice(
+    order_id: int,
+    db: Session = Depends(get_db),
+    _user=Depends(require_permission("documents:create")),
+):
+    """根据订单信息自动生成商业发票草稿。"""
+    service = DocumentService(db)
+    try:
+        doc = service.auto_generate_invoice(order_id, created_by=_user.id)
+        db.commit()
+        db.refresh(doc)
+        return doc
+    except ValueError as e:
+        raise HTTPException(status_code=404, detail=str(e))
+
+
+@router.post("/auto-generate/packing-list", response_model=DocumentResponse)
+def auto_generate_packing_list(
+    order_id: int,
+    db: Session = Depends(get_db),
+    _user=Depends(require_permission("documents:create")),
+):
+    """根据订单信息自动生成装箱单草稿。"""
+    service = DocumentService(db)
+    try:
+        doc = service.auto_generate_packing_list(order_id, created_by=_user.id)
+        db.commit()
+        db.refresh(doc)
+        return doc
+    except ValueError as e:
+        raise HTTPException(status_code=404, detail=str(e))
+
+
+@router.post("/auto-generate/batch", response_model=list[DocumentResponse])
+def auto_generate_batch(
+    order_id: int,
+    req: AutoGenerateRequest,
+    db: Session = Depends(get_db),
+    _user=Depends(require_permission("documents:create")),
+):
+    """批量生成多种单证草稿。
+
+    一次性为订单生成提单、报关单、装箱单、商业发票中的一种或多种草稿。
+    """
+    service = DocumentService(db)
+    docs = service.batch_generate(order_id, req.doc_types, created_by=_user.id)
+    db.commit()
+    for doc in docs:
+        db.refresh(doc)
+    return docs
