@@ -23,10 +23,41 @@
 | Phase 8 | shipment_service(100%) + credit_limit_service(96%) 测试补全 | ✅ | 278 pass | 87% |
 | Phase 9 | Alembic修复 + 代码质量清理(未使用导入) | ✅ | 299 pass | 87% |
 | Phase 10 | 全局搜索 + 租户配额管理 | ✅ | 322 pass | ~88% |
+| Phase 11 | 通知中心（持久化存储/API/前端）+ Bug修复 | ✅ | 339 pass | ~89% |
 
 ---
 
-## Phase 10 — 最新完成 (2026-05-08)
+## Phase 11 — 最新完成 (2026-05-08)
+
+### 变更内容
+| # | 描述 | Commit |
+|---|------|--------|
+| 1 | Notification 模型（tenant_id/user_id/type/title/message/is_read/ref tracking） | `c796f05` |
+| 2 | NotificationService（create/list/mark-read/batch-read/cleanup/summary） | `c796f05` |
+| 3 | 6个通知 API 端点（summary/list/read-all/batch-read/cleanup） | `c796f05` |
+| 4 | NotificationCenter.vue 前端页面（摘要卡片+筛选列表+分页） | `c796f05` |
+| 5 | 路由注册 + router 配置 | `c796f05` |
+
+### Bug 修复
+- **订单创建返回码**: POST /orders/ 从 200 → 201（HTTP 标准）
+- **测试编码问题**: test_order_notifications.py UTF-8 乱码修复
+- **测试断言更新**: 同步所有依赖订单创建的测试用例
+
+### API 端点
+- `GET /api/v1/notifications/summary` — 通知摘要（各类型未读数量）
+- `GET /api/v1/notifications/` — 通知列表（支持 unread_only/type_filter/pagination）
+- `PATCH /api/v1/notifications/{id}/read` — 标记单条已读
+- `POST /api/v1/notifications/read-all` — 全部已读
+- `POST /api/v1/notifications/batch-read` — 批量已读
+- `DELETE /api/v1/notifications/cleanup?days=30` — 清理历史通知（管理员）
+
+### 测试
+- **test_notifications_api.py**: 11 tests（summary/list/filter/mark-read/batch/auth/404/pagination）
+- **总测试数**: 322 → **339** (+17)
+
+---
+
+## Phase 10 — 完成 (2026-05-08)
 
 ### 变更内容
 | # | 描述 | Commit |
@@ -310,9 +341,11 @@
 
 ---
 
-**项目总结：** FreightFlow ERP 已完成 Phase 0-10，达到可部署状态。核心功能闭环：认证→客户→订单→货运→发票→单证→报表→多租户(含邀请制)→移动端→实时通知→全局搜索→配额管理。322/322 tests pass, ~88% coverage。
+**项目总结：** FreightFlow ERP 已完成 Phase 0-11，达到可部署状态。核心功能闭环：认证→客户→订单→货运→发票→单证→报表→多租户(含邀请制)→移动端→实时通知→全局搜索→配额管理→通知中心。339/339 tests pass, ~89% coverage。
 
-**剩余事项：** 前端 E2E 测试（需 Playwright/Cypress 浏览器环境）
+**剩余事项：**
+- WebSocket 通知与持久化通知联动（创建 WS 消息时自动写入 Notification 表）
+- 前端 E2E 测试（需 Playwright/Cypress 浏览器环境）
 
 ### P1 — 建议上线前完成（更新）
 | # | 事项 | 说明 |

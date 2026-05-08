@@ -1,9 +1,9 @@
 # FreightFlow ERP — 项目心跳检查清单
 
 ## 当前状态 (2026-05-08)
-- **Phase:** 10 完成（全局搜索 + 配额管理）
-- **测试:** 322 pass, ~88% coverage
-- **最新提交:** `5ebe810`
+- **Phase:** 11 完成（通知中心持久化 + API + 前端）
+- **测试:** 339 pass, ~89% coverage
+- **最新提交:** `c796f05`
 
 ## 下次运行检查项
 - [ ] git status / git log — 确认无未提交变更
@@ -16,11 +16,8 @@
 - [ ] 移动端 API 适配增强（已有基础版，需补充更多精简接口）
 
 ### P1 — 业务逻辑完善
+- [ ] WebSocket 通知与持久化通知联动（创建 WebSocket 消息时自动写入 Notification 表）
 - [ ] 前端 E2E 测试（Playwright/Cypress）
-- [x] ~~搜索/全文检索功能~~ ✅ Phase 10
-- [x] ~~配额强制执行 (max_users / max_orders_per_month)~~ ✅ Phase 10
-- [ ] 订单状态变更的自动提醒（船期到期、截关提醒）
-- [ ] 汇率管理前端页面
 
 ### P2 — 后续迭代
 - [ ] MinIO 对象存储集成
@@ -30,9 +27,9 @@
 ## Heartbeat State
 ```json
 {
-  "lastRun": "2026-05-08T10:45:00+08:00",
-  "lastPhase": 10,
-  "lastTestCount": 322,
-  "lastCoverage": "~88%"
+  "lastRun": "2026-05-08T16:34:00+08:00",
+  "lastPhase": 11,
+  "lastTestCount": 339,
+  "lastCoverage": "~89%"
 }
 ```
