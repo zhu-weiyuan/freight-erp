@@ -3,8 +3,9 @@
     <!-- Desktop sidebar -->
     <el-aside :width="isCollapse ? '64px' : '220px'" class="aside desktop-only">
       <div class="logo">
-        <span v-if="!isCollapse">FreightFlow</span>
-        <span v-else>FF</span>
+        <el-icon class="logo-icon"><Van /></el-icon>
+        <span v-if="!isCollapse" class="logo-text">FreightERP</span>
+        <span v-else class="logo-text">FE</span>
       </div>
       <el-menu
         :default-active="activeMenu"
@@ -32,7 +33,7 @@
 
     <!-- Mobile drawer -->
     <el-drawer v-model="mobileMenuVisible" direction="ltr" size="280px" :with-header="false">
-      <div class="drawer-logo"><span>FreightFlow ERP</span></div>
+      <div class="drawer-logo"><el-icon><Van /></el-icon><span>FreightERP</span></div>
       <el-menu
         :default-active="activeMenu"
         router
@@ -119,7 +120,7 @@ onMounted(() => {
 onBeforeUnmount(() => {})
 
 const activeMenu = computed(() => route.path)
-const currentTitle = computed(() => (route.meta.title as string) || 'FreightFlow')
+const currentTitle = computed(() => (route.meta.title as string) || 'FreightERP')
 const isSuperAdmin = computed(() => userStore.userInfo?.role === 'super_admin')
 
 const handleCommand = (cmd: string) => { if (cmd === 'logout') userStore.logout() }
@@ -133,7 +134,7 @@ const handleCommand = (cmd: string) => { if (cmd === 'logout') userStore.logout(
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 8px;
+  gap: 10px;
   color: #fff;
   font-size: 17px;
   font-weight: 600;
@@ -142,7 +143,13 @@ const handleCommand = (cmd: string) => { if (cmd === 'logout') userStore.logout(
   overflow: hidden;
   padding: 0 16px;
 }
-.drawer-logo { padding: 16px; color: #fff; font-size: 18px; font-weight: bold; background-color: #2b3a49; }
+.logo-icon {
+  font-size: 24px;
+  color: #409eff;
+  flex-shrink: 0;
+}
+.drawer-logo { display: flex; align-items: center; gap: 10px; padding: 16px; color: #fff; font-size: 18px; font-weight: bold; background-color: #2b3a49; }
+.drawer-logo .el-icon { font-size: 24px; color: #409eff; }
 .sidebar-menu {
   border-right: none !important;
 }

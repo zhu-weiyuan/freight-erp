@@ -270,7 +270,7 @@ const rules = {
 const loadInvoices = async () => {
   loading.value = true
   try {
-    const resp = await api.get('/invoices', {
+    const resp = await api.get('/invoices/', {
       params: { skip: (pagination.page - 1) * pagination.pageSize, limit: pagination.pageSize },
     })
     invoices.value = resp.data.items || resp.data
@@ -325,7 +325,7 @@ const submitForm = async () => {
       await api.put(`/invoices/${(form as any).id}`, payload)
       ElMessage.success('发票更新成功')
     } else {
-      await api.post('/invoices', payload)
+      await api.post('/invoices/', payload)
       ElMessage.success('发票创建成功')
     }
     dialogVisible.value = false

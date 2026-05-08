@@ -7,7 +7,7 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from .config import settings
 from .database import init_db
-from .api.v1 import auth, customers, orders, shipments, invoices, documents, dashboard, audit, reports, charge_templates, exchange_rates, credit_limits, tenants, mobile
+from .api.v1 import auth, customers, orders, shipments, invoices, documents, dashboard, audit, reports, charge_templates, exchange_rates, credit_limits, tenants, mobile, search
 from .core.middleware import AuditMiddleware, TenantMiddleware
 from .core.websocket import websocket_endpoint
 
@@ -66,6 +66,7 @@ app.include_router(exchange_rates.router, prefix="/api/v1/exchange-rates", tags=
 app.include_router(credit_limits.router, prefix="/api/v1/credit-limits", tags=["信用额度"])
 app.include_router(tenants.router, prefix="/api/v1/tenants", tags=["租户管理"])
 app.include_router(mobile.router, prefix="/api/v1/mobile", tags=["移动端API"])
+app.include_router(search.router, prefix="/api/v1/search", tags=["全局搜索"])
 
 
 # WebSocket endpoint for real-time notifications

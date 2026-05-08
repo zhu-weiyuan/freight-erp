@@ -295,3 +295,39 @@ def accept_invite(
         "is_tenant_admin": user.is_tenant_admin,
     })
     return Token(access_token=token)
+
+
+# ─── 配额管理端点（任何登录用户可查询自己租户的配额） ─────────────
+
+@router.get("/quota")
+def get_quota(
+    db: Session = Depends(get_db),
+    _user: User = Depends(get_current_user),
+):
+    """获取当前租户的配额状态（用户数 + 月度订单数）。"""
+    from ...services.quota_service import get_quota_status
+
+    tenant_id = _user.tenant_id
+    return get_quota_status(db, tenant_id=tenant_id)
+
+
+@router.get("/quota/users")
+def get_user_quota(
+    db: Session = Depends(get_db),
+    _user: User = Depends(get_current_user),
+):
+    """获取用户数配额详情。"""
+    from ...services.quota_service import check_user_quota
+
+    return check_user_quota(db, tenant_id=_user.tenant_id)
+
+
+@router.get("/quota/orders")
+def get_order_quota(
+    db: Session = Depends(get_db),
+    _user: User = Depends(get_current_user),
+):
+    """获取月度订单数配额详情。"""
+    from ...services.quota_service import check_order_quota
+
+    return check_order_quota(db, tenant_id=_user.tenant_id)
