@@ -44,3 +44,6 @@ frontend/dist/
 pgdata/
 redis_data/
 minio_data/
+
+# Uploads (user-generated files)
+uploads/
