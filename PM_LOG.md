@@ -3,7 +3,7 @@
 ## 项目概览
 - **技术栈：** FastAPI + SQLAlchemy + SQLite → PostgreSQL | Vue 3 + TS + Element Plus | Docker Compose
 - **路径：** `C:\Users\Administrator\.openclaw\workspace\freight-erp`
-- **分支：** master | **最新提交：** `2f80509` (2026-05-07)
+- **分支：** master | **最新提交：** `5ebe810` (2026-05-08)
 
 ---
 
@@ -22,10 +22,57 @@
 | Phase 7 | tasks.py覆盖(57%→87%) + 租户邀请系统 + 通知修复 | ✅ | 258 pass | 86% |
 | Phase 8 | shipment_service(100%) + credit_limit_service(96%) 测试补全 | ✅ | 278 pass | 87% |
 | Phase 9 | Alembic修复 + 代码质量清理(未使用导入) | ✅ | 299 pass | 87% |
+| Phase 10 | 全局搜索 + 租户配额管理 | ✅ | 322 pass | ~88% |
 
 ---
 
-## Phase 9 — 最新完成 (2026-05-07)
+## Phase 10 — 最新完成 (2026-05-08)
+
+### 变更内容
+| # | 描述 | Commit |
+|---|------|--------|
+| 1 | 全局搜索服务 + API（跨客户/订单/货运/单证模糊搜索） | `5ebe810` |
+| 2 | 租户配额管理服务（用户数/月度订单数检查与强制执行） | `5ebe810` |
+| 3 | 配额查询 API 端点（GET /tenants/quota[/{users\|orders}]） | `5ebe810` |
+| 4 | tenants.py 路由重排：/quota 放在 /{tenant_id} 之前避免 422 冲突 | `5ebe810` |
+
+### 搜索功能
+- **app/services/search_service.py**: 全局搜索服务层
+  - `search_customers()` — 公司名/联系人/电话模糊匹配
+  - `search_orders()` — 单号/提单号/报关单号模糊匹配 + 状态过滤
+  - `search_shipments()` — 运单号/箱号/封条号模糊匹配
+  - `search_documents()` — 单证编号/参考号/发货人/收货人模糊匹配
+  - `global_search()` — 多模块合并搜索入口
+- **app/api/v1/search.py**: 5 个 API 端点
+  - `GET /api/v1/search?q=keyword` — 全局搜索
+  - `GET /api/v1/search/customers?q=keyword` — 客户搜索
+  - `GET /api/v1/search/orders?q=keyword&status=pending` — 订单搜索
+  - `GET /api/v1/search/shipments?q=keyword` — 货运搜索
+  - `GET /api/v1/search/documents?q=keyword` — 单证搜索
+- 所有查询自动应用租户数据隔离（tenant_aware_query）
+- 支持分页（page/page_size）
+
+### 配额管理
+- **app/services/quota_service.py**: 配额管理服务层
+  - `check_user_quota()` / `enforce_user_quota()` — 用户数配额检查与强制
+  - `check_order_quota()` / `enforce_order_quota()` — 月度订单数配额检查与强制
+  - `get_quota_status()` — 完整配额状态（用户 + 订单）
+  - Plan 默认配额: FREE(5用户/100单), BASIC(20/1000), PRO(100/无限), ENT(无限)
+  - 支持自定义覆盖（tenant.max_users / max_orders_per_month）
+- **API 端点**:
+  - `GET /api/v1/tenants/quota` — 完整配额状态
+  - `GET /api/v1/tenants/quota/users` — 用户数配额详情
+  - `GET /api/v1/tenants/quota/orders` — 月度订单配额详情
+- 路由修复：/quota 端点放在 /{tenant_id} 之前，避免 FastAPI 将 "quota" 解析为 tenant_id
+
+### 测试
+- **test_search.py**: 11 tests（全局搜索/各模块搜索/认证/分页/空关键词）
+- **test_quota.py**: 12 tests（API端点/服务层/Free plan/Enterprise unlimited/自定义覆盖/强制执行）
+- **总测试数**: 299 → **322** (+23)
+
+---
+
+## Phase 9 — 完成 (2026-05-07)
 
 ### 变更内容
 | # | 描述 | Commit |
@@ -263,7 +310,7 @@
 
 ---
 
-**项目总结：** FreightFlow ERP 已完成 Phase 0-8，达到可部署状态。核心功能闭环：认证→客户→订单→货运→发票→单证→报表→多租户(含邀请制)→移动端→实时通知。299/299 tests pass, 87% coverage。
+**项目总结：** FreightFlow ERP 已完成 Phase 0-10，达到可部署状态。核心功能闭环：认证→客户→订单→货运→发票→单证→报表→多租户(含邀请制)→移动端→实时通知→全局搜索→配额管理。322/322 tests pass, ~88% coverage。
 
 **剩余事项：** 前端 E2E 测试（需 Playwright/Cypress 浏览器环境）
 
