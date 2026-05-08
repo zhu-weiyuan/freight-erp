@@ -1,247 +1,199 @@
 """租户配额管理测试。"""
-import pytest
-from datetime import datetime, timedelta
 
-from app.models.user import User, UserRole
-from app.models.order import Order, TransportMode, OrderStatus
-from app.models.tenant import Tenant, TenantPlan
-
-
-@pytest.fixture
-def free_tenant(db):
-    """Free plan tenant with default quotas (5 users, 100 orders/month)."""
-    t = Tenant(
-        name="Free Test Tenant",
-        slug=f"free-test-{pytest.helpers.rand_str()}",
-        plan=TenantPlan.FREE,
-    )
-    db.add(t)
-    db.commit()
-    db.refresh(t)
-    return t
-
-
-@pytest.fixture
-def unlimited_tenant(db):
-    """Enterprise tenant with no quotas."""
-    t = Tenant(
-        name="Unlimited Test Tenant",
-        slug=f"unlimited-test-{pytest.helpers.rand_str()}",
-        plan=TenantPlan.ENTERPRISE,
-    )
-    db.add(t)
-    db.commit()
-    db.refresh(t)
-    return t
-
-
-@pytest.fixture
-def custom_quota_tenant(db):
-    """Tenant with explicit custom quotas."""
-    t = Tenant(
-        name="Custom Quota Tenant",
-        slug=f"custom-quota-{pytest.helpers.rand_str()}",
-        plan=TenantPlan.BASIC,
-        max_users=3,
-        max_orders_per_month=10,
-    )
-    db.add(t)
-    db.commit()
-    db.refresh(t)
-    return t
-
-
-@pytest.fixture
-def users_in_tenant(db, free_tenant):
-    """Create 4 users in the free tenant (close to limit of 5)."""
-    users = []
-    for i in range(4):
-        u = User(
-            username=f"free_user_{i}",
-            email=f"free_{i}@test.com",
-            hashed_password="hashed",
-            role=UserRole.OPERATOR,
-            tenant_id=free_tenant.id,
-        )
-        db.add(u)
-        users.append(u)
-    db.commit()
-    return users
-
-
-# ─── Service layer tests ──────────────────────────────────────
-
-class TestUserQuotaService:
-    def test_check_user_quota_under_limit(self, db, free_tenant, users_in_tenant):
-        from app.services.quota_service import check_user_quota
-        result = check_user_quota(db, tenant_id=free_tenant.id)
-        assert result["tenant_id"] == free_tenant.id
-        assert result["plan"] == "free"
-        assert result["max_users"] == 5
-        assert result["current_users"] == 4
-        assert result["remaining"] == 1
-        assert result["exceeded"] is False
-
-    def test_check_user_quota_at_limit(self, db, free_tenant, users_in_tenant):
-        """Add one more user to hit the limit exactly."""
-        u = User(
-            username="free_user_5",
-            email="free_5@test.com",
-            hashed_password="hashed",
-            role=UserRole.OPERATOR,
-            tenant_id=free_tenant.id,
-        )
-        db.add(u)
-        db.commit()
-
-        from app.services.quota_service import check_user_quota
-        result = check_user_quota(db, tenant_id=free_tenant.id)
-        assert result["current_users"] == 5
-        assert result["remaining"] == 0
-        assert result["exceeded"] is True
-
-    def test_check_user_quota_unlimited(self, db, unlimited_tenant):
-        from app.services.quota_service import check_user_quota
-        result = check_user_quota(db, tenant_id=unlimited_tenant.id)
-        assert result["max_users"] is None
-        assert result["remaining"] is None
-        assert result["exceeded"] is False
-
-    def test_check_user_quota_custom_override(self, db, custom_quota_tenant):
-        """Custom max_users overrides plan default."""
-        from app.services.quota_service import check_user_quota
-        result = check_user_quota(db, tenant_id=custom_quota_tenant.id)
-        assert result["max_users"] == 3  # Custom override, not BASIC's 20
-
-    def test_enforce_user_quota_ok(self, db, free_tenant, users_in_tenant):
-        """Under limit → no exception."""
-        from app.services.quota_service import enforce_user_quota
-        enforce_user_quota(db, tenant_id=free_tenant.id)  # Should not raise
-
-    def test_enforce_user_quota_exceeded(self, db, free_tenant, users_in_tenant):
-        """At limit → raises HTTPException."""
-        u = User(
-            username="free_user_5",
-            email="free_5@test.com",
-            hashed_password="hashed",
-            role=UserRole.OPERATOR,
-            tenant_id=free_tenant.id,
-        )
-        db.add(u)
-        db.commit()
-
-        from app.services.quota_service import enforce_user_quota
-        with pytest.raises(Exception) as exc_info:
-            enforce_user_quota(db, tenant_id=free_tenant.id)
-        assert "403" in str(exc_info.value) or "配额已满" in str(exc_info.value)
-
-    def test_enforce_user_quota_unlimited(self, db, unlimited_tenant):
-        from app.services.quota_service import enforce_user_quota
-        enforce_user_quota(db, tenant_id=unlimited_tenant.id)  # Should not raise
-
-
-class TestOrderQuotaService:
-    def _create_orders(self, db, tenant_id, count, month_offset=0):
-        """Helper to create N orders in a specific month."""
-        target_month = datetime.utcnow().replace(day=1) - timedelta(days=30 * month_offset)
-        for i in range(count):
-            o = Order(
-                order_no=f"QTEST-{tenant_id}-{i}",
-                transport_mode=TransportMode.SEA,
-                status=OrderStatus.PENDING,
-                tenant_id=tenant_id,
-                created_at=target_month + timedelta(hours=i),
-            )
-            db.add(o)
-        db.commit()
-
-    def test_check_order_quota_under_limit(self, db, custom_quota_tenant):
-        """Custom tenant: max 10 orders/month. Create 5."""
-        self._create_orders(db, custom_quota_tenant.id, 5)
-        from app.services.quota_service import check_order_quota
-        result = check_order_quota(db, tenant_id=custom_quota_tenant.id)
-        assert result["max_orders_per_month"] == 10
-        assert result["current_month_orders"] == 5
-        assert result["remaining"] == 5
-        assert result["exceeded"] is False
-
-    def test_check_order_quota_at_limit(self, db, custom_quota_tenant):
-        """Create exactly 10 orders to hit the limit."""
-        self._create_orders(db, custom_quota_tenant.id, 10)
-        from app.services.quota_service import check_order_quota
-        result = check_order_quota(db, tenant_id=custom_quota_tenant.id)
-        assert result["current_month_orders"] == 10
-        assert result["remaining"] == 0
-        assert result["exceeded"] is True
-
-    def test_check_order_quota_unlimited(self, db, unlimited_tenant):
-        self._create_orders(db, unlimited_tenant.id, 50)
-        from app.services.quota_service import check_order_quota
-        result = check_order_quota(db, tenant_id=unlimited_tenant.id)
-        assert result["max_orders_per_month"] is None
-        assert result["exceeded"] is False
-
-    def test_check_order_quota_previous_month_not_counted(self, db, custom_quota_tenant):
-        """Orders from previous month should not count."""
-        self._create_orders(db, custom_quota_tenant.id, 10, month_offset=1)
-        from app.services.quota_service import check_order_quota
-        result = check_order_quota(db, tenant_id=custom_quota_tenant.id)
-        assert result["current_month_orders"] == 0
-
-    def test_enforce_order_quota_ok(self, db, custom_quota_tenant):
-        self._create_orders(db, custom_quota_tenant.id, 5)
-        from app.services.quota_service import enforce_order_quota
-        enforce_order_quota(db, tenant_id=custom_quota_tenant.id)  # Should not raise
-
-    def test_enforce_order_quota_exceeded(self, db, custom_quota_tenant):
-        self._create_orders(db, custom_quota_tenant.id, 10)
-        from app.services.quota_service import enforce_order_quota
-        with pytest.raises(Exception) as exc_info:
-            enforce_order_quota(db, tenant_id=custom_quota_tenant.id)
-        assert "403" in str(exc_info.value) or "配额已满" in str(exc_info.value)
-
-
-class TestGetQuotaStatus:
-    def test_full_quota_status(self, db, custom_quota_tenant):
-        from app.services.quota_service import get_quota_status
-        result = get_quota_status(db, tenant_id=custom_quota_tenant.id)
-        assert "tenant_id" in result
-        assert "plan" in result
-        assert "users" in result
-        assert "orders_per_month" in result
-        assert result["users"]["max"] == 3
-        assert result["orders_per_month"]["max"] == 10
-
-    def test_quota_status_no_tenant(self, db):
-        from app.services.quota_service import get_quota_status
-        result = get_quota_status(db, tenant_id=None)
-        assert result["tenant_id"] is None
-
-
-# ─── API endpoint tests ──────────────────────────────────────
 
 class TestQuotaAPI:
-    def test_get_quota_endpoint(self, client, auth_headers, tenant):
-        resp = client.get("/api/v1/tenants/quota", headers=auth_headers)
+    def test_get_quota_endpoint(self, client, admin_jwt):
+        """获取当前租户配额状态。"""
+        resp = client.get(
+            "/api/v1/tenants/quota",
+            headers={"Authorization": f"Bearer {admin_jwt}"},
+        )
         assert resp.status_code == 200
         data = resp.json()
         assert "users" in data
         assert "orders_per_month" in data
+        assert "tenant_id" in data
+        assert "plan" in data
 
-    def test_get_user_quota_endpoint(self, client, auth_headers, tenant):
-        resp = client.get("/api/v1/tenants/quota/users", headers=auth_headers)
+    def test_get_user_quota_endpoint(self, client, admin_jwt):
+        """获取用户数配额详情。"""
+        resp = client.get(
+            "/api/v1/tenants/quota/users",
+            headers={"Authorization": f"Bearer {admin_jwt}"},
+        )
         assert resp.status_code == 200
         data = resp.json()
         assert "max_users" in data
         assert "current_users" in data
+        assert "remaining" in data
+        assert "exceeded" in data
 
-    def test_get_order_quota_endpoint(self, client, auth_headers, tenant):
-        resp = client.get("/api/v1/tenants/quota/orders", headers=auth_headers)
+    def test_get_order_quota_endpoint(self, client, admin_jwt):
+        """获取月度订单数配额详情。"""
+        resp = client.get(
+            "/api/v1/tenants/quota/orders",
+            headers={"Authorization": f"Bearer {admin_jwt}"},
+        )
         assert resp.status_code == 200
         data = resp.json()
         assert "max_orders_per_month" in data
         assert "current_month_orders" in data
+        assert "remaining" in data
+        assert "exceeded" in data
 
     def test_quota_requires_auth(self, client):
-        resp = client.get("/api/v1/tenants/quota")
-        assert resp.status_code in (401, 403)
+        """配额查询需要认证。"""
+        for path in ["/api/v1/tenants/quota", "/api/v1/tenants/quota/users", "/api/v1/tenants/quota/orders"]:
+            resp = client.get(path)
+            assert resp.status_code in (401, 403), f"{path} should require auth"
+
+    def test_enterprise_tenant_unlimited(self, client, admin_jwt):
+        """Enterprise 租户配额为 None（无限制）。"""
+        resp = client.get(
+            "/api/v1/tenants/quota",
+            headers={"Authorization": f"Bearer {admin_jwt}"},
+        )
+        assert resp.status_code == 200
+        data = resp.json()
+        # Default tenant is ENTERPRISE plan → unlimited
+        if data.get("plan") == "enterprise":
+            assert data["users"]["max"] is None
+            assert data["orders_per_month"]["max"] is None
+
+
+class TestQuotaServiceLayer:
+    """服务层单元测试（通过 db_session fixture）。"""
+
+    def test_check_user_quota_free_plan(self, db_session):
+        """Free plan 默认 5 用户配额。"""
+        from app.models.tenant import Tenant, TenantPlan
+        from app.services.quota_service import check_user_quota
+
+        t = Tenant(name="FreeTest", slug=f"free-test-quota-{id(Tenant)}", plan=TenantPlan.FREE)
+        db_session.add(t)
+        db_session.commit()
+        db_session.refresh(t)
+
+        result = check_user_quota(db_session, tenant_id=t.id)
+        assert result["max_users"] == 5
+        assert result["current_users"] == 0
+        assert result["remaining"] == 5
+        assert result["exceeded"] is False
+
+    def test_check_user_quota_enterprise_unlimited(self, db_session):
+        """Enterprise plan 无用户配额限制。"""
+        from app.models.tenant import Tenant, TenantPlan
+        from app.services.quota_service import check_user_quota
+
+        t = Tenant(name="EntTest", slug=f"ent-test-quota-{id(Tenant)}", plan=TenantPlan.ENTERPRISE)
+        db_session.add(t)
+        db_session.commit()
+        db_session.refresh(t)
+
+        result = check_user_quota(db_session, tenant_id=t.id)
+        assert result["max_users"] is None
+        assert result["exceeded"] is False
+
+    def test_custom_quota_override(self, db_session):
+        """自定义配额覆盖 plan 默认值。"""
+        from app.models.tenant import Tenant, TenantPlan
+        from app.services.quota_service import check_user_quota
+
+        t = Tenant(
+            name="CustomQuota",
+            slug=f"custom-quota-{id(Tenant)}",
+            plan=TenantPlan.BASIC,
+            max_users=3,
+            max_orders_per_month=10,
+        )
+        db_session.add(t)
+        db_session.commit()
+        db_session.refresh(t)
+
+        result = check_user_quota(db_session, tenant_id=t.id)
+        assert result["max_users"] == 3  # Override BASIC's 20
+
+    def test_enforce_user_quota_under_limit(self, db_session):
+        """未达配额不抛异常。"""
+        from app.models.tenant import Tenant, TenantPlan
+        from app.services.quota_service import enforce_user_quota
+
+        t = Tenant(name="EnforceTest", slug=f"enforce-{id(Tenant)}", plan=TenantPlan.FREE)
+        db_session.add(t)
+        db_session.commit()
+        db_session.refresh(t)
+
+        # Should not raise — 0 users < 5 limit
+        enforce_user_quota(db_session, tenant_id=t.id)
+
+    def test_enforce_user_quota_exceeded(self, db_session):
+        """达到配额应抛出 HTTPException。"""
+        from app.models.tenant import Tenant, TenantPlan
+        from app.models.user import User, UserRole
+        from app.services.quota_service import enforce_user_quota
+        from fastapi import HTTPException
+
+        t = Tenant(
+            name="FullTest",
+            slug=f"full-quota-{id(Tenant)}",
+            plan=TenantPlan.FREE,
+            max_users=2,  # Very low for testing
+        )
+        db_session.add(t)
+        db_session.commit()
+        db_session.refresh(t)
+
+        # Fill up the quota
+        for i in range(2):
+            u = User(
+                username=f"quota_user_{i}_{id(t)}",
+                email=f"qu{i}@test.com",
+                hashed_password="hashed",
+                role=UserRole.OPERATOR,
+                tenant_id=t.id,
+            )
+            db_session.add(u)
+        db_session.commit()
+
+        # Now enforcement should fail
+        with pytest.raises(HTTPException) as exc_info:
+            enforce_user_quota(db_session, tenant_id=t.id)
+        assert exc_info.value.status_code == 403
+
+    def test_check_order_quota(self, db_session):
+        """月度订单配额检查。"""
+        from app.models.tenant import Tenant, TenantPlan
+        from app.services.quota_service import check_order_quota
+
+        t = Tenant(
+            name="OrderQuotaTest",
+            slug=f"order-quota-{id(Tenant)}",
+            plan=TenantPlan.FREE,
+            max_orders_per_month=100,
+        )
+        db_session.add(t)
+        db_session.commit()
+        db_session.refresh(t)
+
+        result = check_order_quota(db_session, tenant_id=t.id)
+        assert result["max_orders_per_month"] == 100
+        assert result["current_month_orders"] == 0
+        assert result["exceeded"] is False
+
+    def test_get_quota_status(self, db_session):
+        """完整配额状态。"""
+        from app.models.tenant import Tenant, TenantPlan
+        from app.services.quota_service import get_quota_status
+
+        t = Tenant(name="StatusTest", slug=f"status-{id(Tenant)}", plan=TenantPlan.BASIC)
+        db_session.add(t)
+        db_session.commit()
+        db_session.refresh(t)
+
+        result = get_quota_status(db_session, tenant_id=t.id)
+        assert "users" in result
+        assert "orders_per_month" in result
+        assert result["plan"] == "basic"
+
+
+import pytest

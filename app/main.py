@@ -122,5 +122,6 @@ def root():
             {"name": "汇率管理", "path": "/api/v1/exchange-rates"},
             {"name": "信用额度", "path": "/api/v1/credit-limits"},
             {"name": "移动端API", "path": "/api/v1/mobile"},
+            {"name": "全局搜索", "path": "/api/v1/search"},
         ],
     }
