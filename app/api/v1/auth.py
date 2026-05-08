@@ -1,7 +1,8 @@
 """认证路由。"""
+import logging
 from datetime import datetime
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Request
 from sqlalchemy.orm import Session
 
 from ...database import get_db
@@ -12,26 +13,43 @@ from ...core.security import (
     create_access_token,
     get_current_user as _get_current_user,
 )
+from ...core.ratelimit import login_limiter, register_limiter, check_rate_limit, get_client_ip
+from ...utils.validators import validate_password_with_username
 from ...schemas.user import (
     Token, LoginRequest, UserCreate, UserResponse, UserUpdate, ChangePasswordRequest, SelfRegister,
 )
 
 router = APIRouter()
+logger = logging.getLogger("freightflow.auth")
 
 
 
 @router.post("/login", response_model=Token)
-def login(form_data: LoginRequest, db: Session = Depends(get_db)):
+def login(
+    form_data: LoginRequest,
+    request: Request,
+    db: Session = Depends(get_db),
+):
     """用户登录，返回 JWT token。"""
+    # Rate limiting
+    check_rate_limit(request, login_limiter)
+
+    client_ip = get_client_ip(request)
     user = db.query(User).filter(
         (User.username == form_data.username) | (User.email == form_data.username)
     ).first()
     if not user or not verify_password(form_data.password, user.hashed_password):
+        logger.warning(
+            "Failed login attempt: user=%s ip=%s",
+            form_data.username,
+            client_ip,
+        )
         raise HTTPException(status_code=401, detail="用户名或密码错误")
     if not user.is_active:
         raise HTTPException(status_code=403, detail="账户已禁用")
     user.last_login = datetime.utcnow()
     db.commit()
+    logger.info("Login success: user=%s (id=%d) ip=%s", user.username, user.id, client_ip)
     token = create_access_token({
         "sub": str(user.id),
         "role": user.role.value,
@@ -44,13 +62,22 @@ def login(form_data: LoginRequest, db: Session = Depends(get_db)):
 @router.post("/register", response_model=UserResponse)
 def register(
     user_in: UserCreate,
+    request: Request,
     current_user: User = Depends(_get_current_user),
     db: Session = Depends(get_db),
 ):
     """注册新用户（仅管理员可调用）。"""
+    check_rate_limit(request, register_limiter)
     from ...core.permissions import has_permission
     if not has_permission(current_user, "users:create"):
         raise HTTPException(status_code=403, detail="无权限创建用户，请联系管理员")
+
+    # Password strength check
+    ok, msg = validate_password_with_username(
+        user_in.password, username=user_in.username, email=user_in.email
+    )
+    if not ok:
+        raise HTTPException(status_code=422, detail=msg)
 
     # Check if username exists
     if db.query(User).filter(User.username == user_in.username).first():
@@ -107,8 +134,17 @@ def change_password(
     """修改密码。"""
     if not verify_password(form.old_password, current_user.hashed_password):
         raise HTTPException(status_code=400, detail="原密码错误")
+    # Password strength check
+    ok, msg = validate_password_with_username(
+        form.new_password,
+        username=current_user.username,
+        email=current_user.email or "",
+    )
+    if not ok:
+        raise HTTPException(status_code=422, detail=msg)
     current_user.hashed_password = get_password_hash(form.new_password)
     db.commit()
+    logger.info("Password changed: user=%s (id=%d)", current_user.username, current_user.id)
     return {"message": "密码修改成功"}
 
 
@@ -125,6 +161,13 @@ def self_register(data: SelfRegister, db: Session = Depends(get_db)):
         raise HTTPException(status_code=400, detail="用户名已存在")
     if db.query(User).filter(User.email == data.email).first():
         raise HTTPException(status_code=400, detail="邮箱已被注册")
+
+    # Password strength check
+    ok, msg = validate_password_with_username(
+        data.password, username=data.username, email=data.email
+    )
+    if not ok:
+        raise HTTPException(status_code=422, detail=msg)
 
     # 1. Create tenant
     from ...models.tenant import Tenant, TenantPlan, TenantStatus

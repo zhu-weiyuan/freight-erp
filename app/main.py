@@ -8,7 +8,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from .config import settings
 from .database import init_db
 from .api.v1 import auth, customers, orders, shipments, invoices, documents, dashboard, audit, reports, charge_templates, exchange_rates, credit_limits, tenants, mobile, search, notifications
-from .core.middleware import AuditMiddleware, TenantMiddleware
+from .core.middleware import AuditMiddleware, TenantMiddleware, SecurityHeadersMiddleware
 from .core.websocket import websocket_endpoint
 
 # Configure logging
@@ -47,6 +47,7 @@ app.add_middleware(
 )
 
 # Middleware (order matters: last added = first executed)
+app.add_middleware(SecurityHeadersMiddleware)  # Security headers — outermost
 app.add_middleware(AuditMiddleware)
 app.add_middleware(TenantMiddleware)
 

@@ -53,7 +53,7 @@ class AuditMiddleware(BaseHTTPMiddleware):
 class TenantMiddleware(BaseHTTPMiddleware):
     """
     从 JWT 中提取 tenant_id 并注入到请求上下文。
-    
+
     放在 AuditMiddleware **之后**（即 app.add_middleware(TenantMiddleware) 在最后调用），
     这样它先于业务逻辑执行。
     """
@@ -83,5 +83,34 @@ class TenantMiddleware(BaseHTTPMiddleware):
         # Clean up context after response
         from .tenant import clear_current_tenant
         clear_current_tenant()
+
+        return response
+
+
+class SecurityHeadersMiddleware(BaseHTTPMiddleware):
+    """添加安全相关的 HTTP 响应头。"""
+
+    async def dispatch(self, request: Request, call_next) -> Response:
+        response = await call_next(request)
+
+        # Prevent clickjacking
+        response.headers["X-Content-Type-Options"] = "nosniff"
+        response.headers["X-Frame-Options"] = "DENY"
+        response.headers["X-XSS-Protection"] = "1; mode=block"
+
+        # HSTS (production only — check via settings)
+        from ..config import settings
+        if settings.is_production:
+            response.headers["Strict-Transport-Security"] = (
+                "max-age=31536000; includeSubDomains"
+            )
+            response.headers["Content-Security-Policy"] = (
+                "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline';"
+                " img-src 'self' data:; font-src 'self'; object-src 'none';"
+            )
+
+        # Remove server header to avoid info leakage
+        if "server" in response.headers:
+            del response.headers["server"]
 
         return response

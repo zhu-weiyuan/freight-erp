@@ -53,11 +53,13 @@
             </el-tag>
           </template>
         </el-table-column>
-        <el-table-column label="操作" width="180" fixed="right">
+        <el-table-column label="操作" width="160" align="center" fixed="right">
           <template #default="{ row }">
-            <el-button size="small" @click="viewDetail(row)">详情</el-button>
-            <el-button size="small" type="primary" @click="editSchedule(row)">编辑</el-button>
-            <el-button size="small" type="danger" @click="deleteSchedule(row)">删除</el-button>
+            <div class="action-btns">
+              <el-button size="small" link type="primary" @click="viewDetail(row)">详情</el-button>
+              <el-button size="small" link type="primary" @click="editSchedule(row)">编辑</el-button>
+              <el-button size="small" link type="danger" @click="deleteSchedule(row)">删除</el-button>
+            </div>
           </template>
         </el-table-column>
       </el-table>
@@ -300,4 +302,5 @@ onMounted(loadSchedules)
 .card-header { display: flex; justify-content: space-between; align-items: center; }
 .search-bar { margin-bottom: 16px; }
 .pagination { margin-top: 16px; display: flex; justify-content: flex-end; }
+.action-btns { display: flex; gap: 4px; justify-content: center; white-space: nowrap; }
 </style>
