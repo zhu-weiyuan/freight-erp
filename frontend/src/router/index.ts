@@ -56,6 +56,12 @@ const routes: RouteRecordRaw[] = [
         meta: { title: '费用模板', icon: 'PriceTag' },
       },
       {
+        path: 'exchange-rates',
+        name: 'ExchangeRates',
+        component: () => import('@/views/billing/ExchangeRateList.vue'),
+        meta: { title: '汇率管理', icon: 'Coin' },
+      },
+      {
         path: 'shipments',
         name: 'Shipments',
         component: () => import('@/views/shipments/ScheduleList.vue'),
@@ -72,6 +78,12 @@ const routes: RouteRecordRaw[] = [
         name: 'Documents',
         component: () => import('@/views/documents/DocumentsList.vue'),
         meta: { title: '单证管理', icon: 'Files' },
+      },
+      {
+        path: 'search',
+        name: 'Search',
+        component: () => import('@/views/search/Search.vue'),
+        meta: { title: '全局搜索', icon: 'Search' },
       },
       {
         path: 'audit',

@@ -258,7 +258,7 @@ def global_search(
     modules_results = []
     total = 0
     for mod_name, search_fn in SEARCH_MODULES.items():
-        if mod_name in ("customers", "shipments", "documents"):
+        if mod_name in ("customers", "orders", "shipments", "documents"):
             continue  # skip aliases
         result = search_fn(db, keyword, page=1, page_size=page_size)
         modules_results.append(result)

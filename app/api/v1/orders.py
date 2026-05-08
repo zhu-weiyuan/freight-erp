@@ -77,15 +77,30 @@ def get_order(order_id: int, db: Session = Depends(get_db), _user: User = Depend
 
 
 @router.put("/{order_id}", response_model=OrderResponse)
-def update_order(order_id: int, data: OrderUpdate, db: Session = Depends(get_db), _user: User = Depends(require_permission("orders:update"))):
+async def update_order(order_id: int, data: OrderUpdate, db: Session = Depends(get_db), current_user: User = Depends(require_permission("orders:update"))):
     """更新订单。"""
     order = tenant_aware_query(db, Order).filter(Order.id == order_id).first()
     if not order:
         raise HTTPException(status_code=404, detail="订单不存在")
+
+    # Capture old status before update
+    old_status_str = order.status.value if order.status else None
+
     for field, value in data.model_dump(exclude_unset=True).items():
         setattr(order, field, value)
     db.commit()
     db.refresh(order)
+
+    # Notify if status changed via PUT
+    new_status_str = order.status.value if order.status else None
+    if old_status_str != new_status_str:
+        try:
+            await notify_order_status_changed(
+                order.order_no, old_status_str or "unknown", new_status_str or "unknown",
+                current_user.id,
+            )
+        except Exception:
+            pass  # Best-effort
     return order
 
 

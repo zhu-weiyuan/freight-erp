@@ -17,6 +17,7 @@
         active-text-color="#409eff"
         class="sidebar-menu"
       >
+        <el-menu-item index="/search"><el-icon><SearchIcon/></el-icon><template #title>全局搜索</template></el-menu-item>
         <el-menu-item index="/dashboard"><el-icon><Odometer/></el-icon><template #title>仪表盘</template></el-menu-item>
         <el-menu-item index="/customers"><el-icon><UserIcon/></el-icon><template #title>客户管理</template></el-menu-item>
         <el-menu-item index="/orders"><el-icon><List/></el-icon><template #title>订单管理</template></el-menu-item>
@@ -42,6 +43,7 @@
         active-text-color="#409eff"
         @select="mobileMenuVisible = false"
       >
+        <el-menu-item index="/search"><el-icon><SearchIcon/></el-icon><template #title>全局搜索</template></el-menu-item>
         <el-menu-item index="/dashboard"><el-icon><Odometer/></el-icon><template #title>仪表盘</template></el-menu-item>
         <el-menu-item index="/customers"><el-icon><UserIcon/></el-icon><template #title>客户管理</template></el-menu-item>
         <el-menu-item index="/orders"><el-icon><List/></el-icon><template #title>订单管理</template></el-menu-item>
@@ -104,7 +106,7 @@ import {
   Odometer, User as UserIcon, List, Money, Van,
   Document as DocIcon, Files, DocumentCopy, DataAnalysis,
   OfficeBuilding, PriceTag, Fold, Expand, ArrowDown,
-  Menu as MenuIcon,
+  Menu as MenuIcon, Search as SearchIcon,
 } from '@element-plus/icons-vue'
 import NotificationBell from '@/components/NotificationBell.vue'
 
