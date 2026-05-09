@@ -9,6 +9,12 @@ from ...models.order import Order
 from ...schemas.order import (
     OrderCreate, OrderUpdate, OrderResponse, OrderListResponse,
 )
+from ...schemas.batch import (
+    BatchStatusUpdate,
+    BatchStatusResponse,
+    BatchQueryFilter,
+    BatchQueryResponse,
+)
 from ...core.permissions import require_permission
 from ...core.tenant import tenant_aware_query
 from ...models.user import User
@@ -59,13 +65,59 @@ async def create_order(
         items=[item.model_dump() for item in data.items],
         sales_person_id=current_user.id,
     )
-    # Notify (non-blocking)
     try:
         await notify_order_status_changed(order.order_no, "none", order.status.value if hasattr(order.status, 'value') else str(order.status), current_user.id)
     except Exception:
         pass
     return order
 
+
+# ─── 批量操作（必须在参数化路由之前定义，避免 /batch 被 {order_id} 匹配）──
+
+@router.post("/batch/status", response_model=BatchStatusResponse)
+def batch_update_status(
+    data: BatchStatusUpdate,
+    current_user: User = Depends(require_permission("orders:update")),
+    db: Session = Depends(get_db),
+):
+    """
+    批量更新订单状态。
+
+    - `skip_invalid=false`（默认）：遇到第一个无效转换即回滚全部
+    - `skip_invalid=true`：跳过无法转换的订单，继续处理其余订单
+    """
+    service = OrderService(db)
+    result = service.batch_transition_status(
+        order_ids=data.order_ids,
+        new_status=data.new_status,
+        operator_id=current_user.id,
+        skip_invalid=data.skip_invalid,
+    )
+    return result
+
+
+@router.post("/batch/query", response_model=BatchQueryResponse)
+def batch_query_orders(
+    data: BatchQueryFilter,
+    _user: User = Depends(require_permission("orders:read")),
+    db: Session = Depends(get_db),
+):
+    """
+    批量查询：根据条件筛选订单，返回匹配的 ID 和单号列表。
+
+    用于前端批量操作前预览匹配结果，避免盲目提交大量订单ID。
+    """
+    service = OrderService(db)
+    return service.query_orders_for_batch(
+        status=data.status,
+        port_of_loading=data.port_of_loading,
+        port_of_discharge=data.port_of_discharge,
+        sales_person_id=data.sales_person_id,
+        operator_id=data.operator_id,
+    )
+
+
+# ─── 参数化路由（必须在静态路径之后）──
 
 @router.get("/{order_id}", response_model=OrderResponse)
 def get_order(order_id: int, db: Session = Depends(get_db), _user: User = Depends(require_permission("orders:read"))):
@@ -83,7 +135,6 @@ async def update_order(order_id: int, data: OrderUpdate, db: Session = Depends(g
     if not order:
         raise HTTPException(status_code=404, detail="订单不存在")
 
-    # Capture old status before update
     old_status_str = order.status.value if order.status else None
 
     for field, value in data.model_dump(exclude_unset=True).items():
@@ -91,7 +142,6 @@ async def update_order(order_id: int, data: OrderUpdate, db: Session = Depends(g
     db.commit()
     db.refresh(order)
 
-    # Notify if status changed via PUT
     new_status_str = order.status.value if order.status else None
     if old_status_str != new_status_str:
         try:
@@ -100,14 +150,14 @@ async def update_order(order_id: int, data: OrderUpdate, db: Session = Depends(g
                 current_user.id,
             )
         except Exception:
-            pass  # Best-effort
+            pass
     return order
 
 
 @router.post("/{order_id}/status", response_model=OrderResponse)
 async def update_order_status(
     order_id: int,
-    status_update: dict,  # {"status": "booking"}
+    status_update: dict,
     current_user: User = Depends(require_permission("orders:update")),
     db: Session = Depends(get_db),
 ):
@@ -126,7 +176,6 @@ async def update_order_status(
 
     service = OrderService(db)
     try:
-        # Capture old status before transition
         old_order = tenant_aware_query(db, Order).filter(Order.id == order_id).first()
         old_status_str = old_order.status.value if old_order else "unknown"
 
@@ -134,7 +183,6 @@ async def update_order_status(
     except ValueError as e:
         raise HTTPException(status_code=400, detail=str(e))
 
-    # Notify about status change (non-blocking)
     try:
         await notify_order_status_changed(
             order.order_no,
@@ -143,5 +191,5 @@ async def update_order_status(
             current_user.id,
         )
     except Exception:
-        pass  # Don't block the response if notification fails
+        pass
     return order
