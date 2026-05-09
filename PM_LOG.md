@@ -3,7 +3,32 @@
 ## 项目概览
 - **技术栈：** FastAPI + SQLAlchemy + SQLite → PostgreSQL | Vue 3 + TS + Element Plus | Docker Compose
 - **路径：** `C:\Users\Administrator\.openclaw\workspace\freight-erp`
-- **分支：** master | **最新提交：** `909c5c2` (2026-05-09)
+- **分支：** master | **最新提交：** `da8210a` (2026-05-09)
+
+---
+
+## Phase 15 — 批量操作模块 (2026-05-09)
+
+### 变更内容
+| # | 描述 | Commit |
+|---|------|--------|
+| 1 | BatchStatusUpdate/BatchQueryFilter Pydantic 模型 | `da8210a` |
+| 2 | OrderService.batch_transition_status(): 批量状态流转，支持严格/跳过模式 | `da8210a` |
+| 3 | OrderService.query_orders_for_batch(): 按状态/港口/人员筛选订单 | `da8210a` |
+| 4 | API: POST /api/v1/orders/batch/status — 批量状态更新 | `da8210a` |
+| 5 | API: POST /api/v1/orders/batch/query — 批量查询预览 | `da8210a` |
+| 6 | 修复路由顺序：静态 /batch/* 置于参数化 /{order_id} 之前 | `da8210a` |
+| 7 | 测试: 16个（服务层9 + API层7） | `da8210a` |
+
+### 功能
+- **批量状态流转**: 一次性更新最多100个订单的状态，走完整状态机校验
+- **严格模式**（默认）: 遇到第一个无效转换即回滚全部操作
+- **跳过模式**: 跳过无法转换的订单，继续处理其余订单
+- **批量查询**: 按状态、装货港、卸货港、销售人员、操作人员筛选，返回匹配的ID列表
+- **权限控制**: 批量更新需 `orders:update` 权限，查询需 `orders:read` 权限
+
+### 测试
+- 447 passed, 1 skipped (新增 16 tests)
 
 ---
 
