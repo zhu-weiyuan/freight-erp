@@ -1,0 +1,66 @@
+# Git
+.git/
+.gitignore
+
+# Python
+__pycache__/
+*.py[cod]
+*.so
+*.egg-info/
+dist/
+build/
+.eggs/
+*.egg
+.venv/
+venv/
+env/
+
+# Database
+*.db
+*.db-journal
+*.db-shm
+*.db-wal
+
+# Environment
+.env
+.env.local
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Frontend (backend Dockerfile doesn't need frontend source)
+frontend/node_modules/
+frontend/dist/
+
+# Logs
+*.log
+
+# Docker volumes
+pgdata/
+redis_data/
+minio_data/
+
+# Uploads (user-generated files — should be mounted as volume)
+uploads/
+
+# Tests (not needed in production image)
+tests/
+
+# Docs
+*.md
+docs/
+
+# Docker files themselves
+Dockerfile
+docker-compose.yml
+.dockerignore
+
+# Alembic migrations cache
+alembic/__pycache__/
