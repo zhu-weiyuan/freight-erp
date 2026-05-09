@@ -3,7 +3,40 @@
 ## 项目概览
 - **技术栈：** FastAPI + SQLAlchemy + SQLite → PostgreSQL | Vue 3 + TS + Element Plus | Docker Compose
 - **路径：** `C:\Users\Administrator\.openclaw\workspace\freight-erp`
-- **分支：** master | **最新提交：** `da8210a` (2026-05-09)
+- **分支：** master | **最新提交：** `3bd88e2` (2026-05-09)
+
+---
+
+## Phase 16 — Docker 生产加固 + Nginx 反向代理配置 (2026-05-09)
+
+### 变更内容
+| # | 描述 | Commit |
+|---|------|--------|
+| 1 | `.dockerignore`: 排除 node_modules/__pycache__/tests/docs/uploads 等，减小镜像体积 | `3bd88e2` |
+| 2 | `Dockerfile`: 多阶段构建(builder → runtime)，非 root 用户运行，HEALTHCHECK 指令 | `3bd88e2` |
+| 3 | `nginx/production.conf`: 完整生产级反向代理配置（SSL/限流/WebSocket/CSP/gzip） | `3bd88e2` |
+
+### Dockerfile 改进
+- **多阶段构建**: builder 阶段编译 C 扩展(psycopg2)，runtime 阶段仅复制 venv + 应用代码
+- **非 root 用户**: 创建 appuser，以最小权限运行
+- **HEALTHCHECK**: `curl -f http://localhost:8000/api/health` 每30s检查
+- **安全环境变量**: PYTHONUNBUFFERED=1, PYTHONDONTWRITEBYTECODE=1
+- **运行时依赖精简**: 仅保留 libpq5 + curl，移除 gcc
+
+### Nginx 生产配置
+- **SSL/TLS**: TLSv1.2/1.3，现代密码套件，HSTS
+- **安全头**: X-Frame-Options, X-Content-Type-Options, CSP, Referrer-Policy
+- **速率限制**: API 30r/s (burst 20)，登录 5r/m (burst 3)
+- **WebSocket**: /ws 端点专用配置，86400s 超时保持长连接
+- **Gzip**: text/css/js/json/svg 压缩，level 6
+- **静态资源缓存**: hash文件名 30天 immutable，HTML 1h must-revalidate
+- **上传目录**: 50M body size上限，禁止执行上传文件中的脚本
+- **连接限制**: 每IP 100连接上限
+
+### 测试
+- 447 passed, 1 skipped (无代码变更影响)
+
+---
 
 ---
 
