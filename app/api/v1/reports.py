@@ -20,6 +20,7 @@ from ...services.report_service import (
     generate_operator_performance_report,
     export_report_to_excel,
 )
+from ...services.csv_export_service import export_report_to_csv
 from ...schemas.report import (
     CustomerReportRequest,
     RouteReportRequest,
@@ -332,6 +333,70 @@ def export_report(
     return Response(
         content=excel_bytes.getvalue(),
         media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        headers={
+            "Content-Disposition": (
+                f'attachment; filename="{ascii_filename}"'
+                f"; filename*=UTF-8''{utf8_filename}"
+            ),
+        },
+    )
+
+
+# ─── CSV 导出 ──────────────────────────────────────────────
+
+@router.get("/export/csv/{report_type}")
+def export_report_csv(
+    report_type: str,
+    start_date: Optional[str] = Query(None, description="起始日期 (YYYY-MM-DD)"),
+    end_date: Optional[str] = Query(None, description="截止日期 (YYYY-MM-DD)"),
+    min_order_count: int = Query(0, ge=0),
+    sort_by: str = Query("revenue"),
+    limit: int = Query(200, ge=1, le=500),
+    transport_mode: Optional[str] = Query(None),
+    role_filter: Optional[str] = Query(None, pattern=r"^(sales|operator)$"),
+    department: Optional[str] = Query(None),
+    dimension: str = Query("customer"),
+    currency: Optional[str] = Query(None),
+    db=Depends(get_db),
+    _user: User = Depends(get_current_user),
+):
+    """
+    导出报表为 CSV 文件。
+
+    相比 Excel，CSV 更轻量、兼容性更好，适合移动端和自动化场景。
+    使用 UTF-8 BOM 编码，Excel 可直接打开中文内容。
+
+    支持的报表类型同 /export/{report_type}。
+    """
+    sd = date.fromisoformat(start_date) if start_date else None
+    ed = date.fromisoformat(end_date) if end_date else None
+
+    try:
+        csv_bytes = export_report_to_csv(
+            report_type=report_type,
+            db=db,
+            start_date=sd,
+            end_date=ed,
+            min_order_count=min_order_count,
+            sort_by=sort_by,
+            limit=limit,
+            transport_mode=transport_mode,
+            role_filter=role_filter,
+            department=department,
+            dimension=dimension,
+            currency=currency,
+        )
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+
+    cn_name = _REPORT_TYPE_NAMES_CN.get(report_type, report_type)
+    today_str = date.today().strftime("%Y%m%d")
+    ascii_filename = f"{report_type}_{today_str}.csv"
+    utf8_filename = quote(f"{cn_name}_{today_str}.csv")
+
+    return Response(
+        content=csv_bytes.getvalue(),
+        media_type="text/csv; charset=utf-8",
         headers={
             "Content-Disposition": (
                 f'attachment; filename="{ascii_filename}"'

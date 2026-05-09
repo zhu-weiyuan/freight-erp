@@ -18,6 +18,7 @@ from ...models.order import Order, OrderStatus
 from ...models.invoice import Invoice, InvoiceStatus
 from ...models.customer import Customer
 from ...models.document import Document, DocumentStatus
+from ...models.shipment import Shipment, ShipmentStatus
 
 router = APIRouter(tags=["mobile"])
 

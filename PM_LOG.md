@@ -3,7 +3,31 @@
 ## 项目概览
 - **技术栈：** FastAPI + SQLAlchemy + SQLite → PostgreSQL | Vue 3 + TS + Element Plus | Docker Compose
 - **路径：** `C:\Users\Administrator\.openclaw\workspace\freight-erp`
-- **分支：** master | **最新提交：** `984fc33` (2026-05-08)
+- **分支：** master | **最新提交：** `909c5c2` (2026-05-09)
+
+---
+
+## Phase 14 — 汇率自动同步模块 (2026-05-09)
+
+### 变更内容
+| # | 描述 | Commit |
+|---|------|--------|
+| 1 | ExchangeRateSyncService: 多数据源汇率同步（Frankfurter/ECB 免费无限制） | `909c5c2` |
+| 2 | 内置回退汇率 (FALLBACK_RATES): 8个常用货币对，API 全失败时的最后防线 | `909c5c2` |
+| 3 | 自动故障转移: 首选源 → 备选源 → 回退值，三级降级策略 | `909c5c2` |
+| 4 | API 端点: POST /sync + POST /sync/fallback + GET /sync/status + GET /sync/sources | `909c5c2` |
+| 5 | Celery 定时任务: sync_exchange_rates 每12h自动同步 | `909c5c2` |
+| 6 | 测试: 15个测试（服务层10 + API层5） | `909c5c2` |
+
+### 功能
+- **多数据源支持**: ExchangeRate-API (1500次/月免费), Frankfurter/ECB (无限免费), Open Exchange Rates (1000次/月免费)
+- **默认数据源**: Frankfurter (欧洲央行数据，无需 API Key)
+- **幂等设计**: 同一天同一货币对只保留一条记录
+- **配置化**: EXCHANGE_RATE_SOURCE / EXCHANGE_RATE_API_KEY 环境变量
+- **同步状态查询**: 实时查看哪些货币已有今天汇率、哪些缺失
+
+### 测试
+- 431 passed, 1 skipped (新增 15 tests)
 
 ---
 
