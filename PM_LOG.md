@@ -3,7 +3,36 @@
 ## 项目概览
 - **技术栈：** FastAPI + SQLAlchemy + SQLite → PostgreSQL | Vue 3 + TS + Element Plus | Docker Compose
 - **路径：** `C:\Users\Administrator\.openclaw\workspace\freight-erp`
-- **分支：** master | **最新提交：** `3bd88e2` (2026-05-09)
+- **分支：** master | **最新提交：** `e62d6d3` (2026-05-09)
+
+---
+
+## Phase 17 — 数据分析报表模块 (2026-05-09)
+
+### 变更内容
+| # | 描述 | Commit |
+|---|------|--------|
+| 1 | `app/api/reports.py`: 6个报表API端点 | `e62d6d3` |
+| 2 | `app/schemas/reports.py`: 10个Pydantic响应模型 | `e62d6d3` |
+| 3 | `tests/test_reports.py`: 12个测试用例 | `e62d6d3` |
+| 4 | `app/main.py`: 注册 /api/v1/reports 路由 | `e62d6d3` |
+
+### API 端点
+- `GET /api/v1/reports/customer-analytics` — 客户维度分析(订单数/收入/利润率)
+- `GET /api/v1/reports/route-analytics` — 航线维度分析(使用次数/平均利润/时效)
+- `GET /api/v1/reports/profit-analytics` — 利润维度分析(月度趋势/费用构成)
+- `GET /api/v1/reports/top-customers?limit=10` — Top客户排行
+- `GET /api/v1/reports/top-routes?limit=10` — Top航线排行
+- `GET /api/v1/reports/monthly-trend?months=6` — 月度收入/利润趋势
+
+### 技术实现
+- SQLAlchemy group_by + func 聚合查询
+- Pydantic V2 响应模型
+- 支持时间范围过滤和排序
+- 自动关联订单、费用、客户数据
+
+### 测试
+- 12 tests passed, 459 total pass
 
 ---
 
