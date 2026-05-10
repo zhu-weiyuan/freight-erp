@@ -3,7 +3,43 @@
 ## 项目概览
 - **技术栈：** FastAPI + SQLAlchemy + SQLite → PostgreSQL | Vue 3 + TS + Element Plus | Docker Compose
 - **路径：** `C:\Users\Administrator\.openclaw\workspace\freight-erp`
-- **分支：** master | **最新提交：** `e62d6d3` (2026-05-09)
+- **分支：** master | **最新提交：** `5e75e34` (2026-05-10)
+
+---
+
+## Phase 18 — 订单滞留状态预警 + 通知桥接增强 (2026-05-10)
+
+### 变更内容
+| # | 描述 | Commit |
+|---|------|--------|
+| 1 | `app/tasks.py`: 新增 `check_stale_orders()` — 订单滞留状态预警任务 | `5e75e34` |
+| 2 | `app/core/notification_bridge.py`: 新增 `notify_order_stale_status_bridged()` | `5e75e34` |
+| 3 | `app/api/v1/orders.py`: 订单状态变更改用桥接通知（WebSocket + 持久化） | `5e75e34` |
+| 4 | `tests/test_stale_orders.py`: 9个测试用例 | `5e75e34` |
+| 5 | `tests/test_notification_bridge.py`: 8个测试用例 | `5e75e34` |
+
+### 订单滞留状态预警
+**功能：**
+- 检测在中间状态停留过长的订单，帮助运营团队识别瓶颈订单
+- **默认阈值**：订舱中>7天、已订舱>14天、运输中>30天、派送中>7天
+- **可配置**：通过环境变量 `BOOKING_STALE_DAYS`, `BOOKED_STALE_DAYS`, `IN_TRANSIT_STALE_DAYS`, `DELIVERING_STALE_DAYS` 自定义
+- **通知方式**：WebSocket 实时推送 + Notification 持久化记录（双通道）
+- **执行频率**：Celery Beat 每日自动执行一次
+
+**API/任务：**
+- `check_stale_orders()` — 后台任务，返回滞留订单列表
+- 每个滞留订单自动触发通知给销售人员或操作人员
+
+### 通知桥接增强
+**改进：**
+- 新增 `notify_order_stale_status_bridged()` — 滞留预警专用桥接函数
+- 订单创建/更新/状态变更统一使用桥接函数，确保离线用户也能收到通知
+- `update_order_status` 从 async 改为同步（不再需要 await）
+
+### 测试
+- **test_stale_orders.py**: 9 tests（各状态阈值验证/自定义阈值/结果结构/边界条件）
+- **test_notification_bridge.py**: 8 tests（所有桥接函数覆盖/无租户容错/状态标签映射）
+- **总测试数**: 447 → **464** (+17)
 
 ---
 
@@ -219,6 +255,12 @@
 | Phase 10 | 全局搜索 + 租户配额管理 | ✅ | 322 pass | ~88% |
 | Phase 11 | 通知中心（持久化存储/API/前端）+ Bug修复 | ✅ | 339 pass | ~89% |
 | Phase 12 | 通知桥接(tasks→持久化) + 搜索服务修复 | ✅ | 401 pass | ~89% |
+| Phase 13 | 订单状态分析 + 操作员绩效报告 | ✅ | 416 pass | ~90% |
+| Phase 14 | 汇率自动同步(多源/回退/Celery) | ✅ | 431 pass | ~90% |
+| Phase 15 | 批量操作(状态流转/查询预览) | ✅ | 447 pass | ~90% |
+| Phase 16 | Docker生产加固 + Nginx反向代理 | ✅ | 447 pass | ~90% |
+| Phase 17 | 数据分析报表模块(6报表+Excel/CSV导出) | ✅ | 447 pass | ~90% |
+| Phase 18 | 订单滞留状态预警 + 通知桥接增强 | ✅ | 464 pass | ~91% |
 
 ---
 
