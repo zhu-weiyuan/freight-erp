@@ -4,11 +4,12 @@ from typing import Optional
 
 from urllib.parse import quote
 
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, HTTPException, Query, status
 from fastapi.responses import Response
 
 from ...database import get_db
 from ...core.security import get_current_user
+from ...core.permissions import require_permission, get_permissions
 from ...core.tenant import tenant_aware_query
 from ...models.user import User
 from ...services.report_service import (
@@ -264,6 +265,79 @@ _REPORT_TYPE_NAMES_CN = {
     "operator_performance": "操作员绩效报告",
 }
 
+# ── 报表导出权限控制 ──────────────────────────────────────
+
+# 各角色可访问的报表类型（用于细粒度控制）
+_REPORT_ACCESS_BY_ROLE = {
+    "super_admin": {"customer_revenue", "route_volume", "profit_analysis", "monthly_summary", "order_status", "operator_performance"},
+    "admin": {"customer_revenue", "route_volume", "profit_analysis", "monthly_summary", "order_status", "operator_performance"},
+    "sales": {"customer_revenue", "monthly_summary", "order_status"},
+    "operator": {"route_volume", "monthly_summary", "order_status"},
+    "finance": {"customer_revenue", "profit_analysis", "monthly_summary", "invoice"},
+    "viewer": set(),  # VIEWER 只能查看报表数据，不能导出
+}
+
+
+def _check_export_permission(user: User, report_type: str):
+    """检查用户是否有权限导出指定类型的报表。
+
+    权限判定逻辑：
+    1. SUPER_ADMIN/ADMIN/FINANCE 有 reports:* ，自动允许所有导出
+    2. SALES/OPERATOR 有 reports:export:sales / reports:export:operations，只允许特定报表类型
+    3. VIEWER 无任何导出权限
+    """
+    from ...core.permissions import has_permission
+
+    # SUPER_ADMIN/ADMIN/FINANCE 有 reports:* ，直接允许（但仍需检查角色可访问的报表类型）
+    has_full_reports = has_permission(user, "reports:export")
+    
+    # SALES/OPERATOR 等角色使用角色特定的导出权限
+    role_key = user.role.value.lower()
+    allowed_types = _REPORT_ACCESS_BY_ROLE.get(role_key, set())
+    
+    # 如果没有 reports:* 且角色不允许任何报表导出，直接拒绝
+    if not has_full_reports and not allowed_types:
+        raise HTTPException(
+            status_code=403,
+            detail=f"角色 {user.role.value} 无报表导出权限",
+        )
+    
+    # 如果有 reports:*（超级管理员/管理员/财务），允许所有报表类型
+    if has_full_reports:
+        return
+    
+    # 角色特定权限：检查是否可访问该报表类型
+    if report_type not in allowed_types:
+        raise HTTPException(
+            status_code=403,
+            detail=f"角色 {user.role.value} 无权导出报表类型: {report_type}",
+        )
+
+
+def _require_export_permission(current_user: User = Depends(get_current_user)) -> User:
+    """允许任何有报表导出权限的用户访问导出接口。
+    
+    SUPER_ADMIN/ADMIN/FINANCE 有 reports:* → 通配符匹配所有 reports 操作
+    SALES 有 reports:export:sales → 角色特定导出
+    OPERATOR 有 reports:export:operations → 角色特定导出
+    VIEWER 无任何导出权限 → 被拒绝
+    """
+    from ...core.permissions import has_permission
+    
+    # reports:* 通配符匹配 reports:export，或者有角色特定的 export 权限
+    perms = get_permissions(current_user.role)
+    has_export = (
+        has_permission(current_user, "reports:export") or
+        any("export" in p and "reports" in p for p in perms)
+    )
+    if not has_export:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail=f"缺少权限: reports:export",
+        )
+    return current_user
+
+
 @router.get("/export/{report_type}")
 def export_report(
     report_type: str,
@@ -282,11 +356,14 @@ def export_report(
     dimension: str = Query("customer", description="分析维度（利润分析报表）"),
     currency: Optional[str] = Query(None, description="币种过滤（利润分析报表）"),
     db=Depends(get_db),
-    _user: User = Depends(get_current_user),
+    _user: User = Depends(_require_export_permission),
 ):
     """
     导出报表为 Excel 文件。
-    
+
+    **权限要求：** `reports:export` — SUPER_ADMIN/ADMIN/FINANCE 可导出全部报表，
+    SALES 可导出客户收入/月度汇总/订单状态，OPERATOR 可导出航线货量/月度汇总/订单状态。
+
     支持的报表类型：
     - customer_revenue: 客户收入分析
     - route_volume: 航线货量分析
@@ -294,9 +371,12 @@ def export_report(
     - monthly_summary: 月度业务汇总
     - order_status: 订单状态分析
     - operator_performance: 操作员绩效报告
-    
+
     返回 .xlsx 文件，可直接下载。
     """
+    # 细粒度权限检查
+    _check_export_permission(_user, report_type)
+
     # 解析日期
     sd = None
     ed = None
@@ -358,16 +438,21 @@ def export_report_csv(
     dimension: str = Query("customer"),
     currency: Optional[str] = Query(None),
     db=Depends(get_db),
-    _user: User = Depends(get_current_user),
+    _user: User = Depends(_require_export_permission),
 ):
     """
     导出报表为 CSV 文件。
+
+    **权限要求：** `reports:export` — 同 Excel 导出的角色限制。
 
     相比 Excel，CSV 更轻量、兼容性更好，适合移动端和自动化场景。
     使用 UTF-8 BOM 编码，Excel 可直接打开中文内容。
 
     支持的报表类型同 /export/{report_type}。
     """
+    # 细粒度权限检查
+    _check_export_permission(_user, report_type)
+
     sd = date.fromisoformat(start_date) if start_date else None
     ed = date.fromisoformat(end_date) if end_date else None
 

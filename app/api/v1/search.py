@@ -27,7 +27,7 @@ def search(
     - 传 module="customer" → 仅搜索客户
     - 传 module="order" + status="pending" → 搜索指定状态的订单
     """
-    if module == "order" and status:
+    if module == "order":
         from ...services.search_service import search_orders as _so
         result = _so(db, q, status_filter=status, page=page, page_size=page_size)
         return {
@@ -55,15 +55,53 @@ def search_cust(
 
 @router.get("/orders")
 def search_ord(
-    q: str = Query("", min_length=1),
-    status: Optional[str] = Query(None),
+    q: str = Query("", description="关键词（模糊匹配单号/提单号/报关单号等），留空表示搜索全部"),
+    status: Optional[str] = Query(None, description="订单状态过滤"),
+    transport_mode: Optional[str] = Query(None, pattern=r"^(sea|air|rail|truck|multimodal)$", description="运输方式"),
+    trade_term: Optional[str] = Query(None, pattern=r"^(EXW|FOB|CIF|CFR|DDP|DAP|FCA|CPT|CIP)$", description="贸易条款"),
+    port_of_loading: Optional[str] = Query(None, description="装货港（模糊匹配）"),
+    port_of_discharge: Optional[str] = Query(None, description="卸货港（模糊匹配）"),
+    customer_id: Optional[int] = Query(None, description="客户ID（发货人或收货人）"),
+    sales_person_id: Optional[int] = Query(None, description="销售人员ID"),
+    date_from: Optional[str] = Query(None, description="创建日期起 (YYYY-MM-DD)"),
+    date_to: Optional[str] = Query(None, description="创建日期止 (YYYY-MM-DD)"),
+    etd_from: Optional[str] = Query(None, description="预计离港日起 (YYYY-MM-DD)"),
+    etd_to: Optional[str] = Query(None, description="预计离港日止 (YYYY-MM-DD)"),
     page: int = Query(1, ge=1),
     page_size: int = Query(20, ge=1, le=50),
     db=Depends(get_db),
     _user: User = Depends(get_current_user),
 ):
-    """搜索订单。"""
-    return search_orders(db, q, status_filter=status, page=page, page_size=page_size)
+    """高级订单搜索 — 支持多条件组合过滤。
+
+    **关键词搜索范围：** 订单号、订舱号、提单号、报关单号、备注、装/卸货港
+
+    **高级过滤（全部可选，可组合使用）：**
+    - status: pending/booking/booked/pickup_scheduled/customs_declared/loaded/in_transit/arrived/customs_cleared/delivering/completed/cancelled
+    - transport_mode: sea/air/rail/truck/multimodal
+    - trade_term: EXW/FOB/CIF/CFR/DDP/DAP/FCA/CPT/CIP
+    - port_of_loading/port_of_discharge: 港口名称模糊匹配
+    - customer_id: 发货人或收货人客户ID
+    - sales_person_id: 销售人员ID
+    - date_from/date_to: 创建日期范围 (YYYY-MM-DD)
+    - etd_from/etd_to: 预计离港时间范围 (YYYY-MM-DD)
+    """
+    return search_orders(
+        db, q,
+        status_filter=status,
+        transport_mode=transport_mode,
+        trade_term=trade_term,
+        port_of_loading=port_of_loading,
+        port_of_discharge=port_of_discharge,
+        customer_id=customer_id,
+        sales_person_id=sales_person_id,
+        date_from=date_from,
+        date_to=date_to,
+        etd_from=etd_from,
+        etd_to=etd_to,
+        page=page,
+        page_size=page_size,
+    )
 
 
 @router.get("/shipments")

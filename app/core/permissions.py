@@ -27,6 +27,7 @@ _PERMISSION_MATRIX: dict[UserRole, Set[str]] = {
         "shipments:read",
         "invoices:read",
         "reports:read:sales",
+        "reports:export:sales",
     },
     UserRole.OPERATOR: {
         "customers:read",
@@ -36,6 +37,7 @@ _PERMISSION_MATRIX: dict[UserRole, Set[str]] = {
         "documents:*",
         "invoices:read",
         "reports:read:operations",
+        "reports:export:operations",
     },
     UserRole.FINANCE: {
         "customers:read",

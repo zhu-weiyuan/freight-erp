@@ -2,7 +2,9 @@
 
 支持按关键词搜索客户、订单、货运、单证，返回统一格式的结果列表。
 使用 SQLite LIKE 实现（生产环境可替换为 FTS5 / PostgreSQL full-text search）。
+支持多条件组合过滤（日期范围、状态、运输方式、贸易条款、港口等）。
 """
+from datetime import date, datetime
 from typing import Optional
 
 from sqlalchemy.orm import Session
@@ -72,9 +74,30 @@ def search_orders(
     status_filter: Optional[str] = None,
     page: int = 1,
     page_size: int = 20,
+    # ── 高级过滤参数 ──
+    transport_mode: Optional[str] = None,
+    trade_term: Optional[str] = None,
+    port_of_loading: Optional[str] = None,
+    port_of_discharge: Optional[str] = None,
+    customer_id: Optional[int] = None,
+    sales_person_id: Optional[int] = None,
+    date_from: Optional[str] = None,
+    date_to: Optional[str] = None,
+    etd_from: Optional[str] = None,
+    etd_to: Optional[str] = None,
 ) -> dict:
-    """搜索订单 — 单号/提单号/报关单号/客户名模糊匹配。"""
-    pattern = _like(keyword)
+    """搜索订单 — 单号/提单号/报关单号/客户名模糊匹配 + 多条件组合过滤。
+
+    高级过滤参数（全部可选）：
+    - transport_mode: sea/air/rail/truck/multimodal
+    - trade_term: EXW/FOB/CIF/CFR/DDP/DAP/FCA/CPT/CIP
+    - port_of_loading/port_of_discharge: 港口名称模糊匹配
+    - customer_id: 发货人或收货人客户ID
+    - sales_person_id: 销售人员ID
+    - date_from/date_to: 创建日期范围 (YYYY-MM-DD)
+    - etd_from/etd_to: 预计离港时间范围 (YYYY-MM-DD)
+    """
+    pattern = _like(keyword) if keyword else "%%"
     q = tenant_aware_query(db, Order).filter(
         Order.order_no.like(pattern)
         | Order.booking_no.like(pattern)
@@ -85,8 +108,46 @@ def search_orders(
         | Order.port_of_discharge.like(pattern)
     )
 
+    # 状态过滤
     if status_filter:
         q = q.filter(Order.status == status_filter)
+
+    # 运输方式过滤
+    if transport_mode:
+        q = q.filter(Order.transport_mode == transport_mode)
+
+    # 贸易条款过滤
+    if trade_term:
+        q = q.filter(Order.trade_term == trade_term)
+
+    # 港口模糊匹配（独立于关键词搜索）
+    if port_of_loading:
+        q = q.filter(Order.port_of_loading.like(_like(port_of_loading)))
+    if port_of_discharge:
+        q = q.filter(Order.port_of_discharge.like(_like(port_of_discharge)))
+
+    # 客户过滤（发货人或收货人）
+    if customer_id:
+        q = q.filter(
+            (Order.shipper_id == customer_id) | (Order.consignee_id == customer_id)
+        )
+
+    # 销售人员过滤
+    if sales_person_id:
+        q = q.filter(Order.sales_person_id == sales_person_id)
+
+    # 创建日期范围
+    if date_from:
+        q = q.filter(Order.created_at >= datetime.fromisoformat(date_from))
+    if date_to:
+        # 包含当天整天
+        q = q.filter(Order.created_at <= datetime.fromisoformat(date_to + "T23:59:59"))
+
+    # ETD 日期范围
+    if etd_from:
+        q = q.filter(Order.etd >= datetime.fromisoformat(etd_from))
+    if etd_to:
+        q = q.filter(Order.etd <= datetime.fromisoformat(etd_to + "T23:59:59"))
 
     total = q.count()
     items = (
@@ -107,9 +168,15 @@ def search_orders(
                 "order_no": o.order_no,
                 "status": o.status.value if hasattr(o.status, 'value') else o.status,
                 "transport_mode": o.transport_mode.value if hasattr(o.transport_mode, 'value') else (o.transport_mode or ""),
+                "trade_term": o.trade_term.value if hasattr(o.trade_term, 'value') else (o.trade_term or ""),
                 "port_of_loading": o.port_of_loading or "",
                 "port_of_discharge": o.port_of_discharge or "",
                 "etd": o.etd.isoformat() if o.etd else None,
+                "eta": o.eta.isoformat() if o.eta else None,
+                "container_type": o.container_type or "",
+                "container_count": o.container_count or 0,
+                "total_weight": o.total_weight or 0,
+                "sales_person_id": o.sales_person_id,
                 "created_at": o.created_at.isoformat() if o.created_at else None,
                 "link": f"/orders/{o.id}",
             }

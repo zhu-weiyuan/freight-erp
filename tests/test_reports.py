@@ -201,12 +201,12 @@ def test_export_monthly_summary(client, admin_jwt):
 
 
 def test_export_unsupported_type(client, admin_jwt):
-    """不支持的报表类型应返回 422/500。"""
+    """不支持的报表类型应返回错误码（权限检查在报表类型验证之前，所以是 403）。"""
     resp = client.get(
         "/api/v1/reports/export/unsupported_type",
         headers={"Authorization": f"Bearer {admin_jwt}"},
     )
-    assert resp.status_code in (400, 422, 500)
+    assert resp.status_code in (400, 403, 422, 500)
 
 
 def test_export_unauthorized(client):
