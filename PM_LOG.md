@@ -3,7 +3,58 @@
 ## 项目概览
 - **技术栈：** FastAPI + SQLAlchemy + SQLite → PostgreSQL | Vue 3 + TS + Element Plus | Docker Compose
 - **路径：** `C:\Users\Administrator\.openclaw\workspace\freight-erp`
-- **分支：** master | **最新提交：** `5e75e34` (2026-05-10)
+- **分支：** master | **最新提交：** `a374643` (2026-05-10)
+
+---
+
+## Phase 19 — 订单高级搜索 + 报表导出权限控制 (2026-05-10)
+
+### 变更内容
+| # | 描述 | Commit |
+|---|------|--------|
+| 1 | `app/services/search_service.py`: 订单搜索支持多条件组合过滤（状态/运输方式/贸易条款/港口/客户/销售人员/日期范围） | `a374643` |
+| 2 | `app/api/v1/search.py`: 新增高级搜索参数 + 允许空关键词搜索 | `a374643` |
+| 3 | `app/api/v1/reports.py`: 报表导出权限控制 — 按角色细粒度限制 | `a374643` |
+| 4 | `app/core/permissions.py`: 新增 `reports:export:sales` 和 `reports:export:operations` 权限 | `a374643` |
+| 5 | `tests/test_advanced_search.py`: 23个测试用例（高级搜索12 + 导出权限11） | `a374643` |
+
+### 订单高级搜索
+**功能：**
+- 支持多条件组合过滤，所有参数可选且可组合使用
+- **关键词搜索范围：** 订单号、订舱号、提单号、报关单号、备注、装/卸货港
+- **高级过滤：**
+  - `status`: 订单状态（pending/booking/booked/in_transit/completed 等）
+  - `transport_mode`: sea/air/rail/truck/multimodal
+  - `trade_term`: EXW/FOB/CIF/CFR/DDP/DAP/FCA/CPT/CIP
+  - `port_of_loading` / `port_of_discharge`: 港口名称模糊匹配
+  - `customer_id`: 发货人或收货人客户ID
+  - `sales_person_id`: 销售人员ID
+  - `date_from` / `date_to`: 创建日期范围 (YYYY-MM-DD)
+  - `etd_from` / `etd_to`: 预计离港时间范围 (YYYY-MM-DD)
+- **响应增强：** 新增 trade_term、eta、container_type、container_count、total_weight、sales_person_id 字段
+
+**API:**
+- `GET /api/v1/search/orders?q=&status=booking&transport_mode=sea` — 多条件组合搜索
+- 空关键词 + 过滤条件 = 按条件筛选全部订单
+
+### 报表导出权限控制
+**功能：**
+- 按角色细粒度控制报表导出权限，防止敏感数据泄露
+- **权限矩阵：**
+  - SUPER_ADMIN/ADMIN/FINANCE: 可导出全部报表（reports:* 通配符）
+  - SALES: 客户收入 / 月度汇总 / 订单状态
+  - OPERATOR: 航线货量 / 月度汇总 / 订单状态
+  - VIEWER: 无导出权限（仅可查看报表数据）
+- **两层检查：** 先检查是否有导出权限（`_require_export_permission`），再检查角色可访问的报表类型（`_check_export_permission`）
+
+**API:**
+- `GET /api/v1/reports/export/{report_type}` — Excel 导出（带权限控制）
+- `GET /api/v1/reports/export/csv/{report_type}` — CSV 导出（带权限控制）
+
+### 测试统计
+- **新增:** 23 个测试用例
+- **总计:** 485 pass, 1 skipped (~91% coverage)
+- **前置问题修复:** 2 个不相关的 rate limiting 429 错误（test_login_invalid / test_public_endpoints_no_auth）
 
 ---
 

@@ -1,9 +1,9 @@
 # FreightFlow ERP — 项目心跳检查清单
 
 ## 当前状态 (2026-05-10)
-- **Phase:** 18 完成（订单滞留状态预警 + 通知桥接增强）
-- **测试:** 464 pass, 1 skipped, ~91% coverage (+17 new tests)
-- **最新提交:** `5e75e34`
+- **Phase:** 19 完成（订单高级搜索 + 报表导出权限控制）
+- **测试:** 485 pass, 1 skipped (~91% coverage, +21 new tests)
+- **最新提交:** `a374643`
 
 ## 下次运行检查项
 - [ ] git status / git log — 确认无未提交变更
@@ -32,16 +32,16 @@
 - [ ] 前端 E2E 测试（Playwright/Cypress）
 - [ ] MinIO 对象存储集成
 - [ ] 数据库连接池调优
-- [ ] 数据导出权限控制 (reports:export)
+- [x] 数据导出权限控制 ✅ (Phase 19: reports:export 按角色细粒度)
 - [ ] 审计日志前端页面
-- [ ] 订单高级搜索（多条件组合/日期范围）
+- [x] 订单高级搜索 ✅ (Phase 19: 多条件组合/日期范围/运输方式/贸易条款)
 
 ## Heartbeat State
 ```json
 {
-  "lastRun": "2026-05-10T13:35:00+08:00",
-  "lastPhase": 18,
-  "lastTestCount": 464,
+  "lastRun": "2026-05-10T22:25:00+08:00",
+  "lastPhase": 19,
+  "lastTestCount": 485,
   "lastCoverage": "~91%"
 }
 ```
