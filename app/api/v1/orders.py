@@ -18,7 +18,7 @@ from ...schemas.batch import (
 from ...core.permissions import require_permission
 from ...core.tenant import tenant_aware_query
 from ...models.user import User
-from ...core.notifications import notify_order_status_changed
+from ...core.notification_bridge import notify_order_status_changed_bridged
 from ...services.order_service import OrderService
 
 router = APIRouter()
@@ -66,7 +66,11 @@ async def create_order(
         sales_person_id=current_user.id,
     )
     try:
-        await notify_order_status_changed(order.order_no, "none", order.status.value if hasattr(order.status, 'value') else str(order.status), current_user.id)
+        notify_order_status_changed_bridged(
+            order.order_no, "none",
+            order.status.value if hasattr(order.status, 'value') else str(order.status),
+            current_user.id, order.tenant_id, ref_id=order.id,
+        )
     except Exception:
         pass
     return order
@@ -145,9 +149,10 @@ async def update_order(order_id: int, data: OrderUpdate, db: Session = Depends(g
     new_status_str = order.status.value if order.status else None
     if old_status_str != new_status_str:
         try:
-            await notify_order_status_changed(
-                order.order_no, old_status_str or "unknown", new_status_str or "unknown",
-                current_user.id,
+            notify_order_status_changed_bridged(
+                order.order_no, old_status_str or "unknown",
+                new_status_str or "unknown", current_user.id,
+                order.tenant_id, ref_id=order.id,
             )
         except Exception:
             pass
@@ -155,7 +160,7 @@ async def update_order(order_id: int, data: OrderUpdate, db: Session = Depends(g
 
 
 @router.post("/{order_id}/status", response_model=OrderResponse)
-async def update_order_status(
+def update_order_status(
     order_id: int,
     status_update: dict,
     current_user: User = Depends(require_permission("orders:update")),
@@ -184,11 +189,12 @@ async def update_order_status(
         raise HTTPException(status_code=400, detail=str(e))
 
     try:
-        await notify_order_status_changed(
+        notify_order_status_changed_bridged(
             order.order_no,
             old_status_str,
             new_status.value,
             current_user.id,
+            order.tenant_id, ref_id=order.id,
         )
     except Exception:
         pass

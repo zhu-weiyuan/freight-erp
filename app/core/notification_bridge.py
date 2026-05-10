@@ -225,3 +225,64 @@ def notify_order_status_changed_bridged(
             ref_type="order",
             ref_id=ref_id,
         )
+
+
+def notify_order_stale_status_bridged(
+    order_no: str,
+    status: str,
+    days_in_status: int,
+    threshold_days: int,
+    user_id: Optional[int] = None,
+    tenant_id: Optional[int] = None,
+    ref_id: Optional[int] = None,
+):
+    """订单滞留状态预警 — 同时推送 WebSocket + 持久化。
+
+    Args:
+        order_no: 订单号
+        status: 当前滞留的状态
+        days_in_status: 已滞留天数
+        threshold_days: 预警阈值（天）
+        user_id: 目标用户ID（通常为销售人员或操作人员）
+        tenant_id: 租户ID
+        ref_id: 关联订单ID
+    """
+    status_labels = {
+        "pending": "待处理",
+        "booking": "订舱中",
+        "booked": "已订舱",
+        "pickup_scheduled": "拖车已安排",
+        "customs_declared": "已报关",
+        "loaded": "已装船/装机",
+        "in_transit": "运输中",
+        "arrived": "已到港",
+        "customs_cleared": "已清关",
+        "delivering": "派送中",
+    }
+    status_cn = status_labels.get(status, status)
+
+    message = f"订单 {order_no} 在「{status_cn}」状态已停留 {days_in_status} 天（阈值: {threshold_days} 天），请关注"
+    title = "⚠️ 订单滞留预警"
+
+    # WebSocket
+    _push_websocket(
+        "stale_order", title, message, user_id,
+        extra={
+            "orderNo": order_no,
+            "status": status,
+            "daysInStatus": days_in_status,
+            "thresholdDays": threshold_days,
+        }
+    )
+
+    # Persistent
+    if tenant_id:
+        _create_persistent_notification(
+            tenant_id=tenant_id,
+            user_id=user_id,
+            type_="stale_order",
+            title=title,
+            message=message,
+            ref_type="order",
+            ref_id=ref_id,
+        )
