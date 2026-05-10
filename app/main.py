@@ -7,7 +7,7 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from .config import settings
 from .database import init_db
-from .api.v1 import auth, customers, orders, shipments, invoices, documents, dashboard, audit, reports, charge_templates, exchange_rates, credit_limits, tenants, mobile, search, notifications
+from .api.v1 import auth, customers, orders, shipments, invoices, documents, dashboard, audit, reports, charge_templates, exchange_rates, credit_limits, tenants, mobile, search, notifications, storage
 from .core.middleware import AuditMiddleware, TenantMiddleware, SecurityHeadersMiddleware
 from .core.websocket import websocket_endpoint
 
@@ -69,6 +69,7 @@ app.include_router(tenants.router, prefix="/api/v1/tenants", tags=["租户管理
 app.include_router(mobile.router, prefix="/api/v1/mobile", tags=["移动端API"])
 app.include_router(search.router, prefix="/api/v1/search", tags=["全局搜索"])
 app.include_router(notifications.router, prefix="/api/v1/notifications", tags=["通知管理"])
+app.include_router(storage.router, prefix="/api/v1/storage", tags=["文件存储"])
 
 
 # WebSocket endpoint for real-time notifications
@@ -83,23 +84,29 @@ async def ws_endpoint(websocket: WebSocket):
 
 @app.get("/api/health")
 def health_check():
-    """Health check endpoint with database connectivity verification."""
-    from sqlalchemy import text
-    from .database import SessionLocal
+    """Health check endpoint with database connectivity + pool stats."""
+    from .core.db_monitor import get_db_health_details, validate_pool_config, install_slow_query_listener
 
-    db_ok = False
+    # Install slow query listener once (idempotent after first call)
     try:
-        db = SessionLocal()
-        db.execute(text("SELECT 1"))
-        db.close()
-        db_ok = True
+        install_slow_query_listener()
     except Exception:
-        pass
+        pass  # Already installed or not critical
+
+    db_health = get_db_health_details()
+    pool_warnings = validate_pool_config()
+
+    status = db_health["status"]
+    if pool_warnings:
+        status = "degraded" if status == "healthy" else status
 
     return {
-        "status": "ok" if db_ok else "degraded",
+        "status": status,
         "service": "FreightFlow ERP",
-        "database": db_ok,
+        "database": db_health["database"],
+        "db_latency_ms": db_health.get("latency_ms"),
+        "pool": db_health.get("pool", {}),
+        "warnings": pool_warnings,
     }
 
 
@@ -125,5 +132,6 @@ def root():
             {"name": "信用额度", "path": "/api/v1/credit-limits"},
             {"name": "移动端API", "path": "/api/v1/mobile"},
             {"name": "全局搜索", "path": "/api/v1/search"},
+            {"name": "文件存储", "path": "/api/v1/storage"},
         ],
     }
