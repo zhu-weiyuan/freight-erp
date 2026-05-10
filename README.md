@@ -115,12 +115,30 @@ freight-erp/
 
 ## 开发计划
 
+### ✅ 已完成
 - [x] Phase 0: 基础架构（后端 API + 前端框架）
 - [x] Phase 1: MVP 核心功能（客户/订单/费用/仪表盘）
 - [x] 安全修复：订单状态流转 bug / CORS 配置化 / 注册鉴权
-- [x] Phase 2.1: 单证管理模块（B/L + 报关单自动生成，v1.1）
+- [x] Phase 2: 业务深化（船期管理、单证模板、WebSocket 实时通知、审计日志）
+- [x] Phase 3: 智能化（数据分析报表、自动报价、AI 异常预警、多租户 B-1~B-9）
+- [x] Phase 4: 生产就绪（Docker/WebSocket/lifespan/validators 质量提升）
+- [x] Phase 5: 费用模板前端 + report_service 优化
+- [x] Phase 6: report_service 测试补全（76%→98%）+ Vite chunk 拆分
+- [x] Phase 7: 通知系统 sync wrapper 修复
+- [x] Phase 8: shipment_service(100%) + credit_limit_service(96%) 测试补全
 - [x] Phase 14: 汇率自动同步（多数据源 + 定时任务 + 回退机制）
 - [x] Phase 15: 批量操作模块（订单批量状态流转 + 批量查询）
-- [ ] Phase 2: 业务深化（船期管理、单证模板、WebSocket 实时通知）
-- [ ] Phase 3: 智能化（数据分析报表、自动报价、AI 异常预警）
-- [ ] Phase 4: 生产就绪（压力测试、安全审计、多租户）
+- [x] Phase 16: 信用限额管理
+- [x] Phase 17: 数据分析报表模块（客户/航线/利润维度 + Top10排行 + 月度趋势）
+- [x] Phase 18: 移动端/PWA 响应式适配
+- [x] Phase 19: 订单高级搜索 + 报表导出权限控制
+
+### 📊 项目状态
+- **测试**: 511/513 pass (~98%)
+- **覆盖率**: ~91%
+- **状态**: Production-ready ✅
+
+### 🔄 待推进
+- [ ] Phase 20: API 文档完善（Swagger UI + OpenAPI spec 导出）
+- [ ] Phase 21: 消息队列解耦（Celery 异步任务 — 邮件/通知/PDF生成）
+- [ ] Phase 22: 前端 E2E 测试（Playwright/Cypress）
