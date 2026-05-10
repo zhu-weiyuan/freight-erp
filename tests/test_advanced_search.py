@@ -1,6 +1,8 @@
 """订单高级搜索 + 报表导出权限控制 测试。"""
 import pytest
 
+from datetime import datetime
+
 from app.models.order import Order, TransportMode, TradeTerm, OrderStatus
 from app.core.tenant import inject_tenant_on_create
 
@@ -49,6 +51,7 @@ def _sample_orders(_shared_client, _admin_token):
                 container_type="20GP",
                 container_count=1 + i,
                 total_weight=1000 * (i + 1),
+                created_at=datetime.now(),  # local time, matches date.today()
             )
             inject_tenant_on_create(order)
             db.add(order)

@@ -4,7 +4,7 @@
 使用 SQLite LIKE 实现（生产环境可替换为 FTS5 / PostgreSQL full-text search）。
 支持多条件组合过滤（日期范围、状态、运输方式、贸易条款、港口等）。
 """
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 from typing import Optional
 
 from sqlalchemy.orm import Session
@@ -140,14 +140,16 @@ def search_orders(
     if date_from:
         q = q.filter(Order.created_at >= datetime.fromisoformat(date_from))
     if date_to:
-        # 包含当天整天
-        q = q.filter(Order.created_at <= datetime.fromisoformat(date_to + "T23:59:59"))
+        # 包含当天整天 — 用次日 00:00:00 作为上界（开区间）
+        next_day = date.fromisoformat(date_to) + timedelta(days=1)
+        q = q.filter(Order.created_at < datetime.fromisoformat(next_day.isoformat()))
 
     # ETD 日期范围
     if etd_from:
         q = q.filter(Order.etd >= datetime.fromisoformat(etd_from))
     if etd_to:
-        q = q.filter(Order.etd <= datetime.fromisoformat(etd_to + "T23:59:59"))
+        next_day = date.fromisoformat(etd_to) + timedelta(days=1)
+        q = q.filter(Order.etd < datetime.fromisoformat(next_day.isoformat()))
 
     total = q.count()
     items = (
