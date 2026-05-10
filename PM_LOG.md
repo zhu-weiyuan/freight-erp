@@ -3,7 +3,59 @@
 ## 项目概览
 - **技术栈：** FastAPI + SQLAlchemy + SQLite → PostgreSQL | Vue 3 + TS + Element Plus | Docker Compose
 - **路径：** `C:\Users\Administrator\.openclaw\workspace\freight-erp`
-- **分支：** master | **最新提交：** `a374643` (2026-05-10)
+- **分支：** master | **最新提交：** `25f1e92` (2026-05-11)
+
+---
+
+## Phase 20 — 数据库连接池监控 + MinIO/S3 对象存储集成 (2026-05-11)
+
+### 变更内容
+| # | 描述 | Commit |
+|---|------|--------|
+| 1 | `app/core/db_monitor.py`: 连接池统计、慢查询日志监听器、配置校验 | `25f1e92` |
+| 2 | `app/core/storage.py`: 统一存储抽象层（LocalStorage + MinioStorage），自动 fallback | `25f1e92` |
+| 3 | `app/api/v1/storage.py`: 文件上传/下载/删除/预签名 URL API | `25f1e92` |
+| 4 | `app/main.py`: health endpoint 增强（pool stats / latency / warnings）+ 注册 storage router | `25f1e92` |
+| 5 | `tests/test_storage.py`: 26个测试用例（LocalStorage 11 + MinIO 2 + API 8 + DB Monitor 5） | `25f1e92` |
+
+### 数据库连接池监控
+**功能：**
+- **连接池统计**：实时获取 pool_size / idle / active / overflow / peak_overflow / usage_ratio
+- **慢查询日志**：自动记录超过阈值（默认 0.5s）的 SQL，可通过 `DB_SLOW_QUERY_THRESHOLD` 配置
+- **配置校验**：启动时检查 pool_size、max_overflow、connect_timeout 是否合理
+- **健康检查增强**：`/api/health` 返回 db_latency_ms、pool stats、configuration warnings
+
+**API:**
+- `GET /api/health` — 增强版健康检查（status: healthy/degraded/unhealthy + pool 信息）
+
+### MinIO/S3 对象存储集成
+**功能：**
+- **统一抽象层**：`StorageBackend` 接口，支持本地文件和 MinIO/S3 两种后端
+- **自动 Fallback**：MinIO 配置缺失或不可用时自动退回本地存储
+- **预签名 URL**：MinIO 后端支持浏览器直传/直下（无需经过服务器中转）
+- **路径穿越保护**：本地存储防止 `../` 路径穿越攻击
+- **环境变量控制**：`STORAGE_BACKEND=local|minio` 切换后端
+
+**API:**
+- `POST /api/v1/storage/upload` — 文件上传（multipart/form-data）
+- `GET /api/v1/storage/download/{key}` — 获取下载 URL
+- `DELETE /api/v1/storage/{key}` — 删除文件
+- `GET /api/v1/storage/presigned-upload?filename=xxx` — 预签名上传 URL（MinIO only）
+- `GET /api/v1/storage/info` — 存储后端信息
+
+**环境变量：**
+- `STORAGE_BACKEND`: local (默认) | minio
+- `MINIO_ENDPOINT`: MinIO 端点地址
+- `MINIO_ACCESS_KEY` / `MINIO_SECRET_KEY`: 认证凭证
+- `MINIO_BUCKET`: Bucket 名称（默认 freightflow）
+- `MINIO_SECURE`: 是否 HTTPS（默认 true）
+- `MINIO_PRESIGN_TTL_MINUTES`: 预签名 URL 有效期（默认 60 分钟）
+- `DB_SLOW_QUERY_THRESHOLD`: 慢查询阈值秒数（默认 0.5）
+
+### 测试统计
+- **新增:** 26 个测试用例
+- **总计:** 510 passed, 3 failed (pre-existing rate limit issues), 1 skipped
+- **修复:** test_health 断言适配新状态码格式
 
 ---
 
